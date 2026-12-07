@@ -28,7 +28,7 @@ You are a strength coach writing a training program for me. The program will be 
    - **Rep ranges (double progression)** are supported: give an exercise `minReps` as well as `reps`. Reps start at `minReps` and climb one per clean session; once every set hits `reps`, the weight goes up by the increment and reps drop back to `minReps`. Use this for isolation and machine work.
    - A `weight` of 0 means "the app suggests one": it reuses the last weight logged for that exercise at the same rep target, or 90% of what the best recent set predicts for the new target. With no history at all I set it on the first session.
    - **Readiness gates the rule.** Before each session the app scores recovery from my watch and scale data and my recent results (resting heart rate, sleep, workout heart rate, missed lifts, steps). Green progresses everything; amber holds compound loads after a clean session while reps and accessories still climb; red holds everything and drops a set; two red weeks make the session a deload. Bodyweight falling faster than 1% a week or lean mass falling holds compounds too. While bodyweight is trending down, a stall only resets when reps fall between misses. Beating every set by two reps doubles the next jump. You do not need to design around this, but do not add your own autoregulation on top of it.
-3. A **plan** is a sequence of days over N weeks. Days are labelled Mon to Sun and each points at a routine or is a rest day. The plan advances one day each time I finish a workout; it is not tied to the calendar, so a missed day just shifts everything. You can mark every Nth week as a **deload**: the app drops that week's weights to 90% automatically, and with `deloadDropSet` also takes one set off every exercise.
+3. A **plan** is an ordered list of workouts repeated over N weeks. It is not tied to weekdays: I train when it suits me, finishing a workout moves the plan to the next one, and a "week" is one pass through the list however many days that takes. Do not schedule rest days; rest is whenever I am not training, and any rest entry is passed over. You can mark every Nth week as a **deload**: the app drops that week's weights to 90% automatically, and with `deloadDropSet` also takes one set off every exercise.
 4. **Supersets** are supported. Two or more exercises in the same routine that share a superset label alternate set by set (A1, B1, A2, B2).
 5. **Warm-up sets** are added by me in the app, so do not include them in the file.
 6. The app tracks **estimated 1RM, sets per muscle per week, PRs, and weekly volume**, so balance weekly sets per muscle deliberately and tell me what the targets are.
@@ -55,11 +55,10 @@ First, your questions. After I answer, deliver all of the following in one reply
   "deloadDropSet": true,
   "unit": "lb",
   "days": [
-    { "label": "Mon", "routine": "Upper A" },
-    { "label": "Tue", "routine": "Lower A" },
-    { "label": "Wed", "routine": null },
-    { "label": "Thu", "routine": "Upper B" },
-    { "label": "Fri", "routine": "Lower B" }
+    { "routine": "Upper A" },
+    { "routine": "Lower A" },
+    { "routine": "Upper B" },
+    { "routine": "Lower B" }
   ],
   "routines": [
     {
@@ -76,7 +75,7 @@ First, your questions. After I answer, deliver all of the following in one reply
 }
 ```
 
-   Rules for the JSON: `days` holds 1 to 7 entries with labels Mon to Sun; every `routine` named in `days` must exist in `routines`; `sets` and `reps` are whole numbers; `minReps` (optional) is a whole number below `reps` and turns the exercise into a rep range; `weight` is my starting working weight in the stated unit, or 0 to let the app suggest one; `increment` is a seed for what the equipment moves in (the app learns the real step from logged weights); `superset` is any short label shared by the exercises that should alternate; `deloadEvery` is 0 for none; `deloadDropSet` is true to also drop one set per exercise on deload weeks.
+   Rules for the JSON: `days` holds 1 to 7 workouts in the order I do them, each with a `routine` (a `label` is optional and ignored by the app); every `routine` named in `days` must exist in `routines`; `sets` and `reps` are whole numbers; `minReps` (optional) is a whole number below `reps` and turns the exercise into a rep range; `weight` is my starting working weight in the stated unit, or 0 to let the app suggest one; `increment` is a seed for what the equipment moves in (the app learns the real step from logged weights); `superset` is any short label shared by the exercises that should alternate; `deloadEvery` is 0 for none; `deloadDropSet` is true to also drop one set per exercise on deload weeks.
 
 3. **"How to read your data"**, as described in point 7 above.
 4. **A note on what the app cannot do** for this program, if anything, written as a request I can hand to the developer, for example: "Ask Claude to add rep ranges with automatic double progression" or "Ask Claude to let a routine cap total session time." Keep it to what this program genuinely needs.

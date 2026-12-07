@@ -9,10 +9,10 @@ const EXAMPLE = `{
   "deloadEvery": 4,
   "unit": "lb",
   "days": [
-    { "label": "Mon", "routine": "Upper A" },
-    { "label": "Tue", "routine": "Lower A" },
-    { "label": "Thu", "routine": "Upper B" },
-    { "label": "Fri", "routine": "Lower B" }
+    { "routine": "Upper A" },
+    { "routine": "Lower A" },
+    { "routine": "Upper B" },
+    { "routine": "Lower B" }
   ],
   "routines": [
     { "name": "Upper A", "exercises": [

@@ -43,10 +43,10 @@ describe('validateProgram', () => {
   it('explains problems', () => {
     const v = validateProgram({ ...program, days: [{ label: 'Monday', routine: 'B' }] })
     expect(v.ok).toBe(false)
-    if (!v.ok) {
-      expect(v.errors.join(' ')).toMatch(/should be Mon/)
-      expect(v.errors.join(' ')).toMatch(/routine "B"/)
-    }
+    if (!v.ok) expect(v.errors.join(' ')).toMatch(/routine "B"/)
+  })
+  it('takes any label, or none', () => {
+    expect(validateProgram({ ...program, days: [{ label: 'Heavy day', routine: 'A' }, { routine: 'A' }] }).ok).toBe(true)
   })
 })
 
@@ -57,8 +57,9 @@ describe('importProgram', () => {
     expect(r.warnings).toEqual([])
     const plan = (await database.plans.get(r.planId))!
     expect(plan).toMatchObject({ active: true, cursor: 0, weeks: 4, deloadEvery: 4 })
-    expect(plan.days[1].routineId).toBeNull()
+    expect(plan.days).toHaveLength(2) // the rest entry is left out
     expect(plan.days[0].routineId).toBe(r.routineIds[0])
+    expect(plan.days[0].label).toBe('Mon')
     const routine = (await database.routines.get(r.routineIds[0]))!
     expect(routine.items).toHaveLength(4)
     expect(routine.items[0].weight).toBeCloseTo(176.25, 1) // 80 kg → lb, plate-rounded
@@ -76,11 +77,15 @@ describe('importProgram', () => {
     expect(r.routineIds).toHaveLength(5)
     const plan = (await database.plans.get(r.planId))!
     expect(plan).toMatchObject({ weeks: 12, deloadEvery: 4, deloadDropSet: true })
-    expect(plan.days.map((d) => d.routineId === null)).toEqual([false, false, false, false, false, true, true])
+    expect(plan.days.map((d) => d.routineId === null)).toEqual([false, false, false, false, false])
     const upperA = (await database.routines.get(r.routineIds[0]))!
     const groups = upperA.items.map((i) => i.group)
     expect(groups.filter(Boolean)).toHaveLength(2)
     expect(groups[5]).toBe(groups[6])
+  })
+  it('numbers workouts that come without a label', async () => {
+    const r = await importProgram({ ...program, days: [{ routine: 'A' }, { routine: 'A' }] }, { unit: 'kg', database })
+    expect((await database.plans.get(r.planId))!.days.map((d) => d.label)).toEqual(['Day 1', 'Day 2'])
   })
   it('drops a one-member superset with a warning', async () => {
     const r = await importProgram({ ...program, routines: [{ name: 'A', exercises: [{ exercise: 'Bench Press', sets: 3, reps: 5, superset: 'solo' }] }] }, { unit: 'kg', database })

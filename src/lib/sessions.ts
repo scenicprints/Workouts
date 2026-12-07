@@ -1,5 +1,5 @@
 import { db, type Plan, type Routine, type Session, type SessionEntry, type SessionReadiness, type SetEntry, type Unit } from '../db'
-import { hasRepRange, nextTarget, planPosition, recentEntriesFor, suggestStartingWeight, type Target } from './progression'
+import { hasRepRange, nextTarget, nextWorkoutIndex, planPosition, recentEntriesFor, suggestStartingWeight, workoutCount, type Target } from './progression'
 import { assessReadiness, canAssess, type Readiness } from './readiness'
 import { formatWeight } from './format'
 import { loggedWeights, resolveStep } from './loadStep'
@@ -94,7 +94,7 @@ export async function startRoutineSession(routine: Routine, options: StartOption
   let isDeload = false
   let dropSet = false
   if (options.plan?.id) {
-    const pos = planPosition(options.plan, options.plan.cursor)
+    const pos = planPosition(options.plan, nextWorkoutIndex(options.plan, options.plan.cursor))
     isDeload = pos.isDeload
     dropSet = isDeload && !!options.plan.deloadDropSet
     planFields = { planId: options.plan.id, planWeek: pos.week, planDay: pos.day }
@@ -155,7 +155,7 @@ export async function finishSession(id: number): Promise<void> {
   await db.sessions.update(id, { finishedAt: Date.now(), entries })
   if (session.planId) {
     const plan = await db.plans.get(session.planId)
-    if (plan) await db.plans.update(plan.id!, { cursor: plan.cursor + 1, startedAt: plan.startedAt ?? session.startedAt })
+    if (plan) await db.plans.update(plan.id!, { cursor: Math.min(nextWorkoutIndex(plan, plan.cursor) + 1, plan.days.length * plan.weeks), startedAt: plan.startedAt ?? session.startedAt })
   }
 }
 
@@ -175,22 +175,27 @@ export interface NextWorkout {
   total: number
 }
 
-/** Next workout for the active plan, or null when there is no active plan. */
+/**
+ * Next workout for the active plan, or null when there is no active plan. The plan is a sequence,
+ * not a calendar: rest steps are passed over, and the label is the place in the week ("Workout 3 of 5").
+ */
 export async function nextPlanWorkout(): Promise<NextWorkout | null> {
   const plan = await db.plans.filter((p) => p.active).first()
   if (!plan?.id) return null
-  const pos = planPosition(plan, plan.cursor)
+  const index = nextWorkoutIndex(plan, plan.cursor)
+  const pos = planPosition(plan, index)
   const total = plan.days.length * plan.weeks
-  if (pos.complete) return { plan, routine: null, week: pos.week, day: pos.day, label: 'Plan complete', isDeload: false, complete: true, index: plan.cursor, total }
+  if (pos.complete) return { plan, routine: null, week: pos.week, day: pos.day, label: 'Plan complete', isDeload: false, complete: true, index, total }
   const dayDef = plan.days[pos.day - 1]
   const routine = dayDef?.routineId ? ((await db.routines.get(dayDef.routineId)) ?? null) : null
-  return { plan, routine, week: pos.week, day: pos.day, label: dayDef?.label ?? `Day ${pos.day}`, isDeload: pos.isDeload, complete: false, index: plan.cursor, total }
+  const count = workoutCount(plan, index)
+  return { plan, routine, week: pos.week, day: pos.day, label: `Workout ${count.inWeek} of ${count.perWeek}`, isDeload: pos.isDeload, complete: false, index, total }
 }
 
-/** Move past the current day without logging anything. You decide, the app does not. */
+/** Move past the next workout without logging anything. You decide, the app does not. */
 export async function skipPlanDay(plan: Plan): Promise<void> {
   const total = plan.days.length * plan.weeks
-  await db.plans.update(plan.id!, { cursor: Math.min(plan.cursor + 1, total), startedAt: plan.startedAt ?? Date.now() })
+  await db.plans.update(plan.id!, { cursor: Math.min(nextWorkoutIndex(plan, plan.cursor) + 1, total), startedAt: plan.startedAt ?? Date.now() })
 }
 
 /** Jump the plan to any day index (0-based across weeks). */

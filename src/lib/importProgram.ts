@@ -14,7 +14,8 @@ export interface ProgramFile {
   /** On deload weeks, also drop one set from every exercise. */
   deloadDropSet?: boolean
   unit?: 'kg' | 'lb'
-  days: { label: string; routine: string | null }[]
+  /** In order. The label is optional and only for your own reference; the app numbers workouts itself. */
+  days: { label?: string; routine: string | null }[]
   routines: {
     name: string
     notes?: string
@@ -46,8 +47,6 @@ export interface ImportResult {
   warnings: string[]
 }
 
-const DAY_LABELS = new Set(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
-
 /** Validate the shape and explain what is wrong in plain words. */
 export function validateProgram(input: unknown): { ok: true; program: ProgramFile } | { ok: false; errors: string[] } {
   const errors: string[] = []
@@ -60,8 +59,8 @@ export function validateProgram(input: unknown): { ok: true; program: ProgramFil
   if (errors.length) return { ok: false, errors }
   const names = new Set(p.routines!.map((r) => r.name))
   p.days!.forEach((d, i) => {
-    if (!d || typeof d.label !== 'string') errors.push(`Day ${i + 1} needs a "label".`)
-    else if (!DAY_LABELS.has(d.label)) errors.push(`Day ${i + 1}: label "${d.label}" should be Mon, Tue, Wed, Thu, Fri, Sat or Sun.`)
+    if (!d || typeof d !== 'object') errors.push(`Day ${i + 1} must be an object with a "routine".`)
+    else if (d.label !== undefined && typeof d.label !== 'string') errors.push(`Day ${i + 1}: "label" must be text if given.`)
     if (d && d.routine !== null && !names.has(d.routine)) errors.push(`Day ${i + 1} points at routine "${d.routine}", which is not in "routines".`)
   })
   p.routines!.forEach((r, ri) => {
@@ -130,7 +129,10 @@ export async function importProgram(program: ProgramFile, options: { unit: 'kg' 
     routineIds.set(r.name, id)
     ids.push(id)
   }
-  const days: PlanDay[] = program.days.map((d) => ({ label: d.label, routineId: d.routine === null ? null : (routineIds.get(d.routine) ?? null) }))
+  // Rest entries are left out: the plan is a sequence of workouts, and rest is whenever you are not training.
+  const days: PlanDay[] = program.days
+    .filter((d) => d.routine !== null)
+    .map((d, i) => ({ label: d.label || `Day ${i + 1}`, routineId: routineIds.get(d.routine as string) ?? null }))
   const others = await database.plans.filter((p) => p.active).toArray()
   for (const o of others) await database.plans.update(o.id!, { active: false })
   const planId = (await database.plans.add({ name: program.name, notes: program.notes, weeks: program.weeks, days, deloadEvery: program.deloadEvery ?? 0, deloadDropSet: !!program.deloadDropSet, active: true, cursor: 0, createdAt: now })) as number

@@ -253,6 +253,34 @@ export function planPosition(plan: Plan, finishedPlanSessions: number): PlanPosi
   return { week, day, index, isDeload, complete: false }
 }
 
+/** First plan index at or after `from` that holds a workout. Rest steps are passed over; returns the total when none is left. */
+export function nextWorkoutIndex(plan: Plan, from: number): number {
+  const perWeek = plan.days.length
+  const total = perWeek * plan.weeks
+  for (let i = Math.max(0, from); i < total; i++) if (plan.days[i % perWeek].routineId) return i
+  return total
+}
+
+export interface WorkoutCount {
+  /** 1-based place of this workout within its week, counting workouts only. */
+  inWeek: number
+  /** Workouts in each week. */
+  perWeek: number
+  /** Workouts before this one across the whole plan. */
+  before: number
+  /** Workouts in the whole plan. */
+  total: number
+}
+
+/** Where a plan index sits when only workouts count, for "Workout 3 of 5". */
+export function workoutCount(plan: Plan, index: number): WorkoutCount {
+  const slots = plan.days.length
+  const perWeek = plan.days.filter((d) => d.routineId).length
+  const week = slots ? Math.floor(index / slots) : 0
+  const inWeekBefore = plan.days.slice(0, slots ? index % slots : 0).filter((d) => d.routineId).length
+  return { inWeek: inWeekBefore + 1, perWeek, before: week * perWeek + inWeekBefore, total: perWeek * plan.weeks }
+}
+
 export function sessionVolume(session: Session): number {
   return session.entries.reduce(
     (sum, e) => sum + e.sets.filter((s) => s.done && s.kind !== 'warmup').reduce((a, s) => a + s.reps * s.weight, 0),

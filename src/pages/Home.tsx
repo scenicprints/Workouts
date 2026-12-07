@@ -110,16 +110,16 @@ export function Home() {
             <Arrow />
           </button>
           <button type="button" className="btn btn--ghost btn--sm" style={{ alignSelf: 'center' }} onClick={() => skipPlanDay(next.plan)}>
-            Skip this day
+            Skip this workout
           </button>
         </div>
       ) : next && !next.complete ? (
         <div className="hero">
           <div className="hero__eyebrow">{next.plan.name}</div>
-          <div className="hero__title">Rest day</div>
-          <div className="hero__meta">{next.label}. Nothing scheduled.</div>
+          <div className="hero__title">Routine missing</div>
+          <div className="hero__meta">{next.label} points at a routine that was deleted. Skip it, or pick a routine in the plan editor.</div>
           <button type="button" className="btn btn--primary btn--block" onClick={() => skipPlanDay(next.plan)}>
-            Mark rest day done
+            Skip this workout
           </button>
         </div>
       ) : (
