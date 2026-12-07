@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { EquipmentTag } from '../components/EquipmentTag'
 import { db, type Exercise, type Routine, type RoutineItem } from '../db'
 import { useDefaultRest, useExerciseMap, useUnit } from '../hooks/useSettings'
 import { ExercisePicker } from '../components/ExercisePicker'
@@ -91,6 +92,7 @@ function RoutineEditor({ initial }: { initial: Routine }) {
           <div className="card" key={`${item.exerciseId}-${i}`}>
             <div className="item-row">
               <div>
+                <EquipmentTag exercise={ex} />
                 <h3 style={{ margin: 0 }}>{ex?.name ?? 'Exercise'}</h3>
                 <span className="muted small">{ex?.muscle}</span>
               </div>

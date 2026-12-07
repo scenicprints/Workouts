@@ -62,3 +62,9 @@ export function weeklyStreak(timestamps: number[], now = Date.now()): number {
   }
   return streak
 }
+
+/** What an exercise is done with ("Barbell", "Dumbbell", "Machine"…), or null when the library does not say. */
+export function equipmentLabel(exercise: { equipment?: string } | undefined): string | null {
+  const e = exercise?.equipment?.trim()
+  return e && e.toLowerCase() !== 'other' ? e : null
+}
