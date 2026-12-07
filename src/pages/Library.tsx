@@ -98,7 +98,7 @@ function RoutinesTab() {
 }
 
 function PlansTab() {
-  const plans = useLiveQuery(() => db.plans.orderBy('createdAt').reverse().toArray(), []) ?? []
+  const plans = useLiveQuery(async () => (await db.plans.toArray()).sort((a, b) => b.createdAt - a.createdAt), []) ?? []
   return (
     <>
       <Link to="/plans/new" className="btn btn--primary btn--block">
@@ -114,7 +114,7 @@ function PlansTab() {
                 {p.active ? <span className="pill pill--accent">Active</span> : null}
               </span>
               <span className="list__meta">
-                {p.weeks} weeks · {p.days.length} days/week
+                {p.weeks} weeks · {p.days.filter((d) => d.routineId).length} workouts/week
                 {p.deloadEvery ? ` · deload every ${p.deloadEvery}` : ''}
               </span>
             </Link>

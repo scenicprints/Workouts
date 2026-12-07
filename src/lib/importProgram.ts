@@ -138,3 +138,26 @@ export async function importProgram(program: ProgramFile, options: { unit: 'kg' 
   const planId = (await database.plans.add({ name: program.name, notes: program.notes, weeks: program.weeks, days, deloadEvery: program.deloadEvery ?? 0, deloadDropSet: !!program.deloadDropSet, active: true, cursor: 0, createdAt: now })) as number
   return { planId, routineIds: ids, createdExercises, warnings }
 }
+
+/**
+ * Clear out plans nobody has trained on, so a newly loaded program starts clean. Every plan except
+ * `keepPlanId` with no session logged against it is deleted, along with the routines that belonged
+ * to those plans, unless a workout was logged on the routine or a remaining plan still uses it.
+ * Exercises and history are never touched.
+ */
+export async function removeUntrainedPlans(keepPlanId: number, database: WorkoutsDB = db): Promise<{ plans: string[]; routines: string[] }> {
+  return database.transaction('rw', database.plans, database.routines, database.sessions, async () => {
+    const sessions = await database.sessions.toArray()
+    const trainedPlans = new Set(sessions.map((s) => s.planId).filter((id): id is number => id !== undefined))
+    const trainedRoutines = new Set(sessions.map((s) => s.routineId).filter((id): id is number => id !== undefined))
+    const plans = await database.plans.toArray()
+    const drop = plans.filter((p) => p.id !== keepPlanId && !trainedPlans.has(p.id!))
+    const kept = plans.filter((p) => !drop.includes(p))
+    const stillUsed = new Set(kept.flatMap((p) => p.days.map((d) => d.routineId)))
+    const candidates = new Set(drop.flatMap((p) => p.days.map((d) => d.routineId)).filter((id): id is number => id !== null))
+    const routines = (await database.routines.bulkGet([...candidates])).filter((r) => r && !trainedRoutines.has(r.id!) && !stillUsed.has(r.id!))
+    await database.plans.bulkDelete(drop.map((p) => p.id!))
+    await database.routines.bulkDelete(routines.map((r) => r!.id!))
+    return { plans: drop.map((p) => p.name), routines: routines.map((r) => r!.name) }
+  })
+}
