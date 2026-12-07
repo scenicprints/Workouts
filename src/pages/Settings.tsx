@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { db, exportAll, importAll, resetHistory, setSetting, wipeAll, type ExportBundle, type Unit } from '../db'
+import { db, importAll, resetHistory, setSetting, wipeAll, type ExportBundle, type Unit } from '../db'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useDefaultRest, useRestTimerEnabled, useUnit } from '../hooks/useSettings'
 import { useThemeChoice } from '../hooks/useTheme'
@@ -9,6 +9,7 @@ import { beep, vibrate } from '../lib/alerts'
 import { loadSyncConfig, saveSyncConfig, testSync, type SyncConfig } from '../lib/sync'
 import { HealthSettings } from '../components/HealthSettings'
 import { AppSettings } from '../components/AppSettings'
+import { exportBackup } from '../lib/backup'
 
 export function Settings() {
   const unit = useUnit()
@@ -52,15 +53,12 @@ export function Settings() {
   }
 
   async function doExport() {
-    const bundle = await exportAll()
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `workouts-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setStatus(`Exported ${bundle.sessions.length} sessions.`)
+    try {
+      const held = await exportBackup()
+      setStatus(held ? `Backup ready: ${held}.` : 'Export cancelled.')
+    } catch (err) {
+      setStatus(`Export failed: ${(err as Error).message}`)
+    }
   }
 
   async function doImport(file: File) {
@@ -155,7 +153,7 @@ export function Settings() {
 
       <div className="card">
         <div className="card__title">Your data</div>
-        <p className="muted small">Everything lives in this browser on this device. Export a backup before clearing site data or switching devices.</p>
+        <p className="muted small">Everything lives on this device. Export sends one file with your routines, plans, equipment and workouts (even with no workouts logged yet) to Drive, email or wherever you choose. Import puts a backup back.</p>
         <div className="row">
           <button type="button" className="btn" onClick={doExport}>
             Export backup
