@@ -1,7 +1,17 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUnit } from '../hooks/useSettings'
-import { importProgram, validateProgram, type ImportResult } from '../lib/importProgram'
+import { importProgram, removeUntrainedPlans, validateProgram, type ImportResult, type ProgramFile } from '../lib/importProgram'
+import fatLoss from '../../docs/programs/fat-loss-upper-lower-12wk.json'
+
+/** Programs that ship with the app, loadable in one tap. */
+const READY: ProgramFile[] = [fatLoss as ProgramFile]
+
+function summary(p: ProgramFile): string {
+  const workouts = p.days.filter((d) => d.routine !== null).length
+  const deloads = p.deloadEvery ? Array.from({ length: Math.floor(p.weeks / p.deloadEvery) }, (_, i) => (i + 1) * p.deloadEvery!) : []
+  return [`${p.weeks} weeks`, `${workouts} workouts a week`, deloads.length ? `deloads in weeks ${deloads.join(', ')}` : null].filter(Boolean).join(' · ')
+}
 
 const EXAMPLE = `{
   "name": "Upper / Lower · 8 weeks",
@@ -31,6 +41,29 @@ export function ImportProgram() {
   const [errors, setErrors] = useState<string[]>([])
   const [result, setResult] = useState<ImportResult | null>(null)
   const [busy, setBusy] = useState(false)
+  const [clearOld, setClearOld] = useState(true)
+  const [removed, setRemoved] = useState<string[]>([])
+
+  async function load(program: ProgramFile) {
+    const note = clearOld ? ' Plans and their routines you have not trained on are removed.' : ''
+    if (!confirm(`Load "${program.name}" as your active plan?${note}`)) return
+    setErrors([])
+    setResult(null)
+    setRemoved([])
+    setBusy(true)
+    try {
+      const r = await importProgram(program, { unit })
+      if (clearOld) {
+        const gone = await removeUntrainedPlans(r.planId)
+        setRemoved([...gone.plans.map((n) => `plan "${n}"`), ...gone.routines])
+      }
+      setResult(r)
+    } catch (err) {
+      setErrors([(err as Error).message])
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function run() {
     setErrors([])
@@ -71,8 +104,28 @@ export function ImportProgram() {
       <div className="page-head">
         <h1>Import a program</h1>
       </div>
+      <div className="card">
+        <div className="card__title">Ready to load</div>
+        <ul className="list">
+          {READY.map((p) => (
+            <li key={p.name} className="list__item" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <span className="list__title">{p.name}</span>
+                <span className="list__meta">{summary(p)}</span>
+              </span>
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => load(p)} disabled={busy}>
+                Load
+              </button>
+            </li>
+          ))}
+        </ul>
+        <label className="check">
+          <input type="checkbox" checked={clearOld} onChange={(e) => setClearOld(e.target.checked)} />
+          <span>Remove plans and their routines I have not trained on</span>
+        </label>
+      </div>
       <p className="muted small">
-        Paste a program in the app's JSON format. A coach, a spreadsheet or an AI can write one. Exercise names are matched to the library; anything new is added as a custom exercise. The plan becomes your active plan.
+        Or paste a program in the app's JSON format. A coach, a spreadsheet or an AI can write one. Exercise names are matched to the library; anything new is added as a custom exercise. The plan becomes your active plan.
       </p>
       <div className="field">
         <span>Program JSON</span>
@@ -104,6 +157,7 @@ export function ImportProgram() {
           <p className="small">
             {result.routineIds.length} routine{result.routineIds.length === 1 ? '' : 's'} and the plan were created.
             {result.createdExercises.length ? ` New exercises: ${result.createdExercises.join(', ')}.` : ''}
+            {removed.length ? ` Removed: ${removed.join(', ')}.` : ''}
           </p>
           {result.warnings.map((w, i) => (
             <p key={i} className="small muted">

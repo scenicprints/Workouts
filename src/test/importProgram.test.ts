@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { WorkoutsDB, seedIfEmpty } from '../db'
-import { importProgram, validateProgram, type ProgramFile } from '../lib/importProgram'
+import { importProgram, removeUntrainedPlans, validateProgram, type ProgramFile } from '../lib/importProgram'
 import fatLoss from '../../docs/programs/fat-loss-upper-lower-12wk.json'
 
 let database: WorkoutsDB
@@ -72,7 +72,7 @@ describe('importProgram', () => {
   })
   it('imports the fat-loss program: 5 routines, 2 custom exercises, supersets intact', async () => {
     const r = await importProgram({ ...(fatLoss as ProgramFile), deloadDropSet: true }, { unit: 'lb', database })
-    expect(r.createdExercises.sort()).toEqual(['Dumbbell Squat', 'Incline Treadmill Walk'])
+    expect(r.createdExercises.sort()).toEqual(['Barbell Curl', 'Dumbbell Squat', 'Incline Treadmill Walk'])
     expect(r.warnings).toEqual([])
     expect(r.routineIds).toHaveLength(5)
     const plan = (await database.plans.get(r.planId))!
@@ -90,5 +90,37 @@ describe('importProgram', () => {
   it('drops a one-member superset with a warning', async () => {
     const r = await importProgram({ ...program, routines: [{ name: 'A', exercises: [{ exercise: 'Bench Press', sets: 3, reps: 5, superset: 'solo' }] }] }, { unit: 'kg', database })
     expect(r.warnings[0]).toMatch(/only one exercise/)
+  })
+})
+
+describe('the fat-loss program as shipped', () => {
+  const p = fatLoss as ProgramFile
+  it('has no barbell squats or Bulgarian split squats', () => {
+    const names = p.routines.flatMap((r) => r.exercises.map((e) => e.exercise.toLowerCase()))
+    expect(names.filter((n) => /back squat|front squat|bulgarian/.test(n))).toEqual([])
+  })
+  it('has biceps on cable, dumbbell and barbell', async () => {
+    await importProgram(p, { unit: 'lb', database })
+    const curls = (await database.exercises.toArray()).filter((e) => ['Cable Curl', 'Hammer Curl', 'Barbell Curl'].includes(e.name))
+    expect(curls.map((e) => e.equipment).sort()).toEqual(['Barbell', 'Cable', 'Dumbbell'])
+  })
+  it('lets the app run the deloads', () => expect(p).toMatchObject({ deloadEvery: 4, deloadDropSet: true }))
+  it('names no weekdays', () => expect(JSON.stringify(p)).not.toMatch(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|Tuesday/))
+})
+
+describe('removeUntrainedPlans', () => {
+  it('removes untrained plans and their routines, keeping anything trained, shared or loose', async () => {
+    const add = (name: string) => database.routines.add({ name, items: [], createdAt: 0, updatedAt: 0 }) as Promise<number>
+    const [push, pull, legs] = [await add('Push'), await add('Pull'), await add('Legs')]
+    await add('Loose')
+    const plan = (name: string, ids: number[]) => database.plans.add({ name, weeks: 1, deloadEvery: 0, active: false, cursor: 0, createdAt: 0, days: ids.map((id, i) => ({ label: `Day ${i + 1}`, routineId: id })) }) as Promise<number>
+    const strength = await plan('Strength', [push, pull, legs])
+    const trained = await plan('Trained', [legs])
+    const keep = await plan('New', [push])
+    await database.sessions.add({ name: 'Legs', startedAt: 1, finishedAt: 2, entries: [], routineId: legs, planId: trained })
+    const gone = await removeUntrainedPlans(keep, database)
+    expect(gone).toEqual({ plans: ['Strength'], routines: ['Pull'] })
+    expect(await database.plans.get(strength)).toBeUndefined()
+    expect((await database.routines.toArray()).map((r) => r.name).sort()).toEqual(['Legs', 'Loose', 'Push'])
   })
 })
