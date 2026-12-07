@@ -1392,3 +1392,17 @@ textarea:focus {
   font-weight: 500;
   font-size: 0.85rem;
 }
+
+/* What an exercise is done with: a small outlined tag above its name. */
+.equip-tag {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}

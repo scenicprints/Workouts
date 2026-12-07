@@ -7,7 +7,8 @@ import { useDefaultRest, useExerciseMap, useRestTimerEnabled, useUnit } from '..
 import { restTimer } from '../hooks/useRestTimer'
 import { discardSession, finishSession, nextPlanWorkout, startEmptySession, startRoutineSession } from '../lib/sessions'
 import { latestEntryFor, roundToPlate } from '../lib/progression'
-import { formatDuration, formatWeight } from '../lib/format'
+import { equipmentLabel, formatDuration, formatWeight } from '../lib/format'
+import { EquipmentTag } from '../components/EquipmentTag'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { NumberField } from '../components/NumberField'
 import { closePad, openPad } from '../lib/pad'
@@ -202,6 +203,10 @@ function ActiveWorkout({ session }: { session: Session }) {
   const swapMuscle = swapping ? exercises?.get(swapping.exerciseId)?.muscle : undefined
   const blocks = groupEntries(session.entries)
   const name = (ei: number) => exercises?.get(session.entries[ei].exerciseId)?.name ?? 'Exercise'
+  const gearOf = (indices: number[]) => {
+    const labels = indices.map((ei) => equipmentLabel(exercises?.get(session.entries[ei].exerciseId)))
+    return labels.every((l) => l === labels[0]) ? labels[0] : labels.map((l) => l ?? '?').join(' + ')
+  }
 
   const panelProps = (ei: number) => ({
     entry: session.entries[ei],
@@ -263,6 +268,7 @@ function ActiveWorkout({ session }: { session: Session }) {
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                 <span className="exercise__title">{block.indices.map(name).join(' + ')}</span>
                 <span className="muted small">
+                  {gearOf(block.indices) ? `${gearOf(block.indices)} · ` : ''}
                   {block.group ? 'Superset · ' : ''}
                   {complete ? `Done · ${done} sets` : `${work.length} sets${first ? ` · ${first.reps} × ${formatWeight(first.weight, unit)}` : ''}${done ? ` · ${done} done` : ''}`}
                 </span>
@@ -474,6 +480,7 @@ function ExercisePanel(p: PanelProps) {
     <div className="card card--exercise">
       <div className="exercise__head">
         <div style={{ minWidth: 0 }}>
+          <EquipmentTag exercise={p.exercise} />
           <h2 className="exercise__title">
             <Link to={`/exercises/${p.entry.exerciseId}`}>{p.exercise?.name ?? 'Exercise'}</Link>
           </h2>
@@ -526,6 +533,7 @@ function SupersetPanel({ panels, names }: { panels: PanelProps[]; names: string[
       {panels.map((p, i) => (
         <div key={i} className="exercise__head" style={{ marginBottom: 6 }}>
           <div style={{ minWidth: 0 }}>
+            <EquipmentTag exercise={p.exercise} />
             <h2 className="exercise__title" style={{ fontSize: '1.05rem' }}>
               <span className="muted">{letters[i]} </span>
               <Link to={`/exercises/${p.entry.exerciseId}`}>{names[i]}</Link>
