@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Plan, RoutineItem, Session, SessionEntry } from '../db'
-import { estimate1RM, hitAllTargets, latestEntryFor, nextTarget, planPosition, recentEntriesFor, roundToPlate, suggestStartingWeight, workingWeight } from '../lib/progression'
+import { estimate1RM, hitAllTargets, latestEntryFor, nextTarget, nextWorkoutIndex, planPosition, recentEntriesFor, roundToPlate, suggestStartingWeight, workingWeight, workoutCount } from '../lib/progression'
 import { weeklyStreak } from '../lib/format'
 
 const item: RoutineItem = { exerciseId: 1, sets: 3, reps: 5, restSec: 120, weight: 60, increment: 2.5 }
@@ -274,5 +274,19 @@ describe('nextTarget inside equipment limits', () => {
   })
   it('snaps and clamps a suggestion', () => {
     expect(nextTarget(lbItem, undefined, { unit: 'lb', step: stack, suggestedWeight: 230 })).toMatchObject({ weight: 200, reason: 'suggested' })
+  })
+})
+
+describe('workouts, not weekdays', () => {
+  const plan: Plan = { name: 'P', weeks: 2, deloadEvery: 0, active: true, cursor: 0, createdAt: 0, days: [{ label: 'Day 1', routineId: 1 }, { label: 'Day 2', routineId: null }, { label: 'Day 3', routineId: 2 }] }
+  it('passes over rest steps', () => {
+    expect(nextWorkoutIndex(plan, 1)).toBe(2)
+    expect(nextWorkoutIndex(plan, 3)).toBe(3)
+    expect(nextWorkoutIndex(plan, 4)).toBe(5)
+  })
+  it('reports the end when only rest is left', () => expect(nextWorkoutIndex({ ...plan, days: [{ label: 'x', routineId: null }] }, 0)).toBe(2))
+  it('counts workouts only', () => {
+    expect(workoutCount(plan, 2)).toEqual({ inWeek: 2, perWeek: 2, before: 1, total: 4 })
+    expect(workoutCount(plan, 5)).toEqual({ inWeek: 2, perWeek: 2, before: 3, total: 4 })
   })
 })

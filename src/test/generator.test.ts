@@ -14,6 +14,7 @@ describe('generateProgram', () => {
       const p = generateProgram({ goal: 'size', days, length: 'long', weeks: 8, deload: true, unit: 'kg' }, library)
       expect(p.routines).toHaveLength(days)
       expect(p.days).toHaveLength(days)
+      expect(p.days.map((d) => d.label)).toEqual(Array.from({ length: days }, (_, i) => `Day ${i + 1}`))
       for (const r of p.routines) {
         expect(r.items.length).toBeGreaterThanOrEqual(4)
         expect(new Set(r.items.map((i) => i.exerciseId)).size).toBe(r.items.length)

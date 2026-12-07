@@ -116,7 +116,7 @@ describe('session lifecycle', () => {
     const plan = async () => (await database.plans.get(planId))!
 
     let next = await sessions.nextPlanWorkout()
-    expect(next).toMatchObject({ week: 1, day: 1, isDeload: false, index: 0, total: 4 })
+    expect(next).toMatchObject({ week: 1, day: 1, isDeload: false, index: 0, total: 4, label: 'Workout 1 of 1' })
 
     const id = await sessions.startRoutineSession(routine, { plan: await plan() })
     const s = (await database.sessions.get(id))!
@@ -127,22 +127,49 @@ describe('session lifecycle', () => {
     expect((await plan()).cursor).toBe(1)
     expect((await plan()).startedAt).toBeGreaterThan(0)
 
+    // The rest step is passed over: the next workout is week 2's, with nothing to tap through.
     next = await sessions.nextPlanWorkout()
-    expect(next).toMatchObject({ week: 1, day: 2, routine: null })
-    await sessions.skipPlanDay(await plan())
-    expect((await plan()).cursor).toBe(2)
-
-    next = await sessions.nextPlanWorkout()
-    expect(next).toMatchObject({ week: 2, day: 1, isDeload: true })
+    expect(next).toMatchObject({ week: 2, day: 1, index: 2, isDeload: true, label: 'Workout 1 of 1' })
     const deloadId = await sessions.startRoutineSession(routine, { plan: await plan() })
     // 62.5 after the win, then 90% rounded to a plate = 57.5
     expect((await database.sessions.get(deloadId))!.entries[0].sets[0].targetWeight).toBe(57.5)
     await sessions.discardSession(deloadId)
 
+    await sessions.skipPlanDay(await plan())
+    expect((await plan()).cursor).toBe(3)
+
     await sessions.jumpPlanTo(await plan(), 0)
     expect((await plan()).cursor).toBe(0)
     await sessions.jumpPlanTo(await plan(), 99)
     expect((await sessions.nextPlanWorkout())?.complete).toBe(true)
+  })
+
+  it('treats the plan as a sequence: rest steps never block, labels count workouts only', async () => {
+    const routine = await makeRoutine()
+    const days = [
+      { label: 'Mon', routineId: routine.id! },
+      { label: 'Tue', routineId: routine.id! },
+      { label: 'Wed', routineId: routine.id! },
+      { label: 'Thu', routineId: routine.id! },
+      { label: 'Fri', routineId: routine.id! },
+      { label: 'Sat', routineId: null },
+      { label: 'Sun', routineId: null },
+    ]
+    const planId = (await database.plans.add({ name: 'P', weeks: 12, deloadEvery: 4, active: true, cursor: 4, createdAt: 0, days })) as number
+    const plan = async () => (await database.plans.get(planId))!
+    expect(await sessions.nextPlanWorkout()).toMatchObject({ week: 1, label: 'Workout 5 of 5' })
+
+    const id = await sessions.startRoutineSession(routine, { plan: await plan(), readiness: false })
+    await sessions.finishSession(id)
+    expect((await plan()).cursor).toBe(5)
+    // Saturday and Sunday are passed over.
+    expect(await sessions.nextPlanWorkout()).toMatchObject({ week: 2, day: 1, index: 7, label: 'Workout 1 of 5' })
+
+    const second = await sessions.startRoutineSession(routine, { plan: await plan(), readiness: false })
+    expect(await database.sessions.get(second)).toMatchObject({ planWeek: 2, planDay: 1 })
+    await sessions.finishSession(second)
+    expect((await plan()).cursor).toBe(8)
+    expect(await sessions.nextPlanWorkout()).toMatchObject({ week: 2, label: 'Workout 2 of 5' })
   })
 
   it('drops one set on deload weeks when the plan asks for it', async () => {

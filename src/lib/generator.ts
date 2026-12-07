@@ -217,18 +217,7 @@ export function generateProgram(input: GeneratorInput, library: Exercise[]): Gen
 }
 
 function dayLabels(days: number): string[] {
-  switch (days) {
-    case 2:
-      return ['Mon', 'Thu']
-    case 3:
-      return ['Mon', 'Wed', 'Fri']
-    case 4:
-      return ['Mon', 'Tue', 'Thu', 'Fri']
-    case 5:
-      return ['Mon', 'Tue', 'Wed', 'Fri', 'Sat']
-    default:
-      return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-  }
+  return Array.from({ length: days }, (_, i) => `Day ${i + 1}`)
 }
 
 export function toPlanDays(program: GeneratedProgram, routineIds: number[]): PlanDay[] {

@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { useUnit } from '../hooks/useSettings'
-import { planPosition } from '../lib/progression'
+import { nextWorkoutIndex, planPosition, workoutCount } from '../lib/progression'
 import { currentReadiness, jumpPlanTo, skipPlanDay, startRoutineSession } from '../lib/sessions'
 import { formatDate } from '../lib/format'
 import { canFlag, healthFlags } from '../lib/flags'
@@ -31,9 +31,11 @@ export function PlanDetail() {
   if (plan === undefined) return null
   if (!plan) return <div className="empty">Plan not found.</div>
 
-  const pos = planPosition(plan, plan.cursor)
+  // The plan is a sequence of workouts: rest steps are passed over and never shown.
+  const at = nextWorkoutIndex(plan, plan.cursor)
+  const pos = planPosition(plan, at)
+  const count = workoutCount(plan, at)
   const perWeek = plan.days.length
-  const total = perWeek * plan.weeks
   const routineName = (rid: number | null) => (rid ? (routines.find((r) => r.id === rid)?.name ?? '?') : 'Rest')
   const nextDay = pos.complete ? null : plan.days[pos.day - 1]
   const nextRoutine = nextDay?.routineId ? routines.find((r) => r.id === nextDay.routineId) : undefined
@@ -58,7 +60,7 @@ export function PlanDetail() {
     if (index === plan!.cursor) return
     const week = Math.floor(index / perWeek) + 1
     const day = plan!.days[index % perWeek]
-    if (!confirm(`Move the plan to week ${week}, ${day.label} (${routineName(day.routineId)})?`)) return
+    if (!confirm(`Move the plan to week ${week}, workout ${workoutCount(plan!, index).inWeek} (${routineName(day.routineId)})?`)) return
     await jumpPlanTo(plan!, index)
   }
 
@@ -68,7 +70,7 @@ export function PlanDetail() {
         <div>
           <h1>{plan.name}</h1>
           <span className="muted small">
-            {plan.weeks} weeks · {perWeek} days/week{plan.deloadEvery ? ` · deload every ${plan.deloadEvery} weeks${plan.deloadDropSet ? ', one set fewer' : ''}` : ''}
+            {plan.weeks} weeks · {count.perWeek} workouts/week{plan.deloadEvery ? ` · deload every ${plan.deloadEvery} weeks${plan.deloadDropSet ? ', one set fewer' : ''}` : ''}
             {plan.startedAt ? ` · started ${formatDate(plan.startedAt)}` : ''}
           </span>
         </div>
@@ -87,15 +89,15 @@ export function PlanDetail() {
           <>
             <div className="row row--between">
               <div className="card__title">
-                Next: Week {pos.week}, {nextDay?.label}
+                Next: Week {pos.week}, workout {count.inWeek} of {count.perWeek}
               </div>
               {pos.isDeload ? <span className="pill pill--warn">Deload</span> : null}
             </div>
             <p className="muted small">
-              {routineName(nextDay?.routineId ?? null)} · day {plan.cursor + 1} of {total}
+              {routineName(nextDay?.routineId ?? null)} · {count.before + 1} of {count.total} in the plan
             </p>
             <div className="progress" style={{ marginBottom: 10 }}>
-              <div style={{ width: `${(plan.cursor / Math.max(total, 1)) * 100}%` }} />
+              <div style={{ width: `${(count.before / Math.max(count.total, 1)) * 100}%` }} />
             </div>
             <div className="row">
               {!plan.active ? (
@@ -119,7 +121,7 @@ export function PlanDetail() {
                 </button>
               ) : null}
               <button type="button" className="btn btn--ghost" onClick={() => skipPlanDay(plan)}>
-                Skip day
+                Skip workout
               </button>
             </div>
           </>
@@ -160,17 +162,17 @@ export function PlanDetail() {
       <div className="card">
         <div className="row row--between">
           <div className="card__title">Schedule</div>
-          <span className="muted small">tap a day to jump there</span>
+          <span className="muted small">tap a workout to jump there</span>
         </div>
-        <div className="plan-grid" style={{ ['--days' as string]: perWeek }}>
+        <div className="plan-grid" style={{ ['--days' as string]: count.perWeek }}>
           <div className="plan-grid__cell plan-grid__cell--head" />
-          {plan.days.map((d, i) => (
+          {Array.from({ length: count.perWeek }, (_, i) => (
             <div key={i} className="plan-grid__cell plan-grid__cell--head">
-              {d.label}
+              {i + 1}
             </div>
           ))}
           {Array.from({ length: plan.weeks }, (_, w) => (
-            <WeekRow key={w} week={w + 1} plan={plan} cursor={plan.cursor} routineName={routineName} onJump={jump} />
+            <WeekRow key={w} week={w + 1} plan={plan} cursor={at} routineName={routineName} onJump={jump} />
           ))}
         </div>
       </div>
@@ -206,11 +208,11 @@ function WeekRow({ week, plan, cursor, routineName, onJump }: { week: number; pl
         {isDeload ? '↓' : ''}
       </div>
       {plan.days.map((d, i) => {
+        if (!d.routineId) return null
         const idx = (week - 1) * perWeek + i
         const cls = ['plan-grid__cell', 'plan-grid__cell--tap']
         if (idx < cursor) cls.push('plan-grid__cell--done')
         else if (idx === cursor) cls.push('plan-grid__cell--next')
-        if (!d.routineId) cls.push('plan-grid__cell--rest')
         return (
           <button type="button" key={i} className={cls.join(' ')} title={routineName(d.routineId)} onClick={() => onJump(idx)}>
             {routineName(d.routineId)}
