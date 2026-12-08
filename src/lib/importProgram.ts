@@ -8,6 +8,8 @@ import { newGroupId } from './superset'
 export interface ProgramFile {
   name: string
   notes?: string
+  /** `true` marks this file as my own plan: the app loads it by itself instead of waiting for a tap. */
+  mine?: boolean
   weeks: number
   /** Every Nth week is a deload at 90%. 0 or omitted = none. */
   deloadEvery?: number
@@ -56,6 +58,7 @@ export function validateProgram(input: unknown): { ok: true; program: ProgramFil
   if (!Number.isInteger(p.weeks) || (p.weeks as number) < 1 || (p.weeks as number) > 52) errors.push('"weeks" must be a whole number from 1 to 52.')
   if (!Array.isArray(p.days) || p.days.length === 0 || p.days.length > 7) errors.push('"days" must list 1 to 7 days.')
   if (!Array.isArray(p.routines) || p.routines.length === 0) errors.push('"routines" must list at least one routine.')
+  if (p.mine !== undefined && typeof p.mine !== 'boolean') errors.push('"mine" must be true or false if given.')
   if (errors.length) return { ok: false, errors }
   const names = new Set(p.routines!.map((r) => r.name))
   p.days!.forEach((d, i) => {
@@ -159,5 +162,28 @@ export async function removeUntrainedPlans(keepPlanId: number, database: Workout
     await database.plans.bulkDelete(drop.map((p) => p.id!))
     await database.routines.bulkDelete(routines.map((r) => r!.id!))
     return { plans: drop.map((p) => p.name), routines: routines.map((r) => r!.name) }
+  })
+}
+
+/**
+ * Delete one plan, but only if nothing has been trained on it. Used when a program file changes and
+ * the copy the app loaded last time is replaced. Routines go too, unless a workout was logged on
+ * them or another plan still uses them. Sessions, exercises and history are never touched.
+ * Returns true when the plan was removed.
+ */
+export async function removePlanIfUntrained(planId: number, database: WorkoutsDB = db): Promise<boolean> {
+  return database.transaction('rw', database.plans, database.routines, database.sessions, async () => {
+    const plan = await database.plans.get(planId)
+    if (!plan) return false
+    const sessions = await database.sessions.toArray()
+    if (sessions.some((s) => s.planId === planId)) return false
+    const trainedRoutines = new Set(sessions.map((s) => s.routineId).filter((id): id is number => id !== undefined))
+    const others = (await database.plans.toArray()).filter((p) => p.id !== planId)
+    const stillUsed = new Set(others.flatMap((p) => p.days.map((d) => d.routineId)))
+    const mine = plan.days.map((d) => d.routineId).filter((id): id is number => id !== null)
+    const drop = mine.filter((id) => !trainedRoutines.has(id) && !stillUsed.has(id))
+    await database.plans.delete(planId)
+    await database.routines.bulkDelete(drop)
+    return true
   })
 }

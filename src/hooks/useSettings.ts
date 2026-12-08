@@ -9,6 +9,11 @@ export function useUnit(): Unit {
   return useLiveQuery(async () => ((await db.settings.get('unit'))?.value as Unit | undefined) ?? DEFAULT_UNIT, [], DEFAULT_UNIT)
 }
 
+/** The unit outside a component, for startup work that runs before React mounts. */
+export async function currentUnit(): Promise<Unit> {
+  return ((await db.settings.get('unit'))?.value as Unit | undefined) ?? DEFAULT_UNIT
+}
+
 /**
  * New installs default to pounds. Anyone who already logged weights before this default existed
  * keeps kilograms, pinned explicitly, so nothing they entered gets relabelled.
