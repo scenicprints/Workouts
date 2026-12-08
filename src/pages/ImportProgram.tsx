@@ -2,10 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUnit } from '../hooks/useSettings'
 import { importProgram, removeUntrainedPlans, validateProgram, type ImportResult, type ProgramFile } from '../lib/importProgram'
-import fatLoss from '../../docs/programs/fat-loss-upper-lower-12wk.json'
-
-/** Programs that ship with the app, loadable in one tap. */
-const READY: ProgramFile[] = [fatLoss as ProgramFile]
+import { brokenPrograms, builtInPrograms } from '../lib/programs'
 
 function summary(p: ProgramFile): string {
   const workouts = p.days.filter((d) => d.routine !== null).length
@@ -35,6 +32,8 @@ const EXAMPLE = `{
 }`
 
 export function ImportProgram() {
+  const READY = builtInPrograms()
+  const BROKEN = brokenPrograms()
   const navigate = useNavigate()
   const unit = useUnit()
   const [text, setText] = useState('')
@@ -106,19 +105,35 @@ export function ImportProgram() {
       </div>
       <div className="card">
         <div className="card__title">Ready to load</div>
+        <p className="muted small" style={{ marginTop: -4 }}>
+          Every program file in the app's docs/programs folder. "Mine" is loaded for you automatically when you have no active plan.
+        </p>
         <ul className="list">
-          {READY.map((p) => (
-            <li key={p.name} className="list__item" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          {READY.map((b) => (
+            <li key={b.slug} className="list__item" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span className="list__title">{p.name}</span>
-                <span className="list__meta">{summary(p)}</span>
+                <span className="list__title">
+                  {b.program.name}
+                  {b.mine ? <span className="pill pill--accent" style={{ marginLeft: 8 }}>Mine</span> : null}
+                </span>
+                <span className="list__meta">{summary(b.program)}</span>
               </span>
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => load(p)} disabled={busy}>
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => load(b.program)} disabled={busy}>
                 Load
               </button>
             </li>
           ))}
         </ul>
+        {READY.length === 0 ? <p className="muted small">No program files ship with this build. Add one to docs/programs and it appears here.</p> : null}
+        {BROKEN.length ? (
+          <div className="stack" style={{ gap: 4, marginTop: 8 }}>
+            {BROKEN.map((b) => (
+              <p key={b.slug} className="small" style={{ color: 'var(--bad)' }}>
+                {b.slug}.json could not be read: {b.errors[0]}
+              </p>
+            ))}
+          </div>
+        ) : null}
         <label className="check">
           <input type="checkbox" checked={clearOld} onChange={(e) => setClearOld(e.target.checked)} />
           <span>Remove plans and their routines I have not trained on</span>

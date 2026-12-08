@@ -8,6 +8,7 @@ import { readinessEffect } from '../lib/readiness'
 import { sessionSetCount, sessionVolume } from '../lib/progression'
 import { formatDuration, relativeDay, weeklyStreak } from '../lib/format'
 import { weeklyStats } from '../lib/stats'
+import { loadMyProgram, pendingMyProgram } from '../lib/autoProgram'
 
 function greeting(d: Date): string {
   const h = d.getHours()
@@ -26,6 +27,8 @@ export function Home() {
   const unit = useUnit()
   const exercises = useExerciseMap()
   const [now] = useState(() => Date.now())
+  const [loadingMine, setLoadingMine] = useState(false)
+  const pending = useLiveQuery(() => pendingMyProgram(), [])
   const active = useLiveQuery(() => db.sessions.where('finishedAt').equals(0).first(), [])
   const next = useLiveQuery(() => nextPlanWorkout(), [])
   const readiness = useLiveQuery(() => currentReadiness(unit), [unit])
@@ -59,6 +62,35 @@ export function Home() {
           {(name || 'W').slice(0, 1).toUpperCase()}
         </Link>
       </div>
+
+      {pending ? (
+        <div className="card">
+          <div className="card__title">Your plan is not loaded</div>
+          <p className="small muted">
+            <strong>{pending.program.program.name}</strong> ships with this build but is not what you are training.{' '}
+            {pending.reason === 'active-plan'
+              ? 'A different plan is active, so the app did not swap it out on its own.'
+              : 'Your current copy has logged workouts, so the app left it alone.'}{' '}
+            Loading it makes it active; every other plan stays in your library.
+          </p>
+          <button
+            type="button"
+            className="btn btn--primary btn--sm"
+            disabled={loadingMine}
+            onClick={async () => {
+              setLoadingMine(true)
+              try {
+                const r = await loadMyProgram({ unit })
+                if (r.state === 'imported') navigate(`/plans/${r.planId}`)
+              } finally {
+                setLoadingMine(false)
+              }
+            }}
+          >
+            {loadingMine ? 'Loading…' : 'Load my plan'}
+          </button>
+        </div>
+      ) : null}
 
       {active ? (
         <div className="hero">
