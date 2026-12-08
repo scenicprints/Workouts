@@ -839,6 +839,13 @@ textarea:focus {
 }
 
 /* ---------- Keypad ---------- */
+/* While the keypad is up, the page and any open sheet leave room for it so nothing is stuck behind it. */
+body.pad-open .page {
+  padding-bottom: calc(var(--tab-h) + var(--pad-h, 320px) + 24px + env(safe-area-inset-bottom));
+}
+body.pad-open .sheet {
+  padding-bottom: calc(var(--tab-h) + var(--pad-h, 320px) + 16px + env(safe-area-inset-bottom));
+}
 .keypad {
   position: fixed;
   left: 50%;
@@ -1405,4 +1412,24 @@ textarea:focus {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
+}
+/* Linked to a piece of the user's own equipment: filled, so it reads as set rather than guessed. */
+.equip-tag--linked {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Cardio block: the running clock, then the fields. */
+.cardio__timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.cardio__clock {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }

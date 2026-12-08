@@ -189,3 +189,18 @@ export async function onSessionFinished(sessionId: number): Promise<void> {
   }
   if (Object.keys(patch).length) await db.sessions.update(sessionId, patch)
 }
+
+/**
+ * Heart rate and calories from the watch for one stretch of a workout (a timed cardio block).
+ * Null on the web, with Health Connect off or vitals turned off, or when the read fails.
+ */
+export async function vitalsFor(start: number, end: number): Promise<{ hrAvg?: number; hrMax?: number; calories?: number } | null> {
+  if (!isNativeApp() || end <= start) return null
+  try {
+    const prefs = await healthPrefs.get()
+    if (!prefs.enabled || !prefs.vitals) return null
+    return await HealthConnect.readSessionVitals({ start, end })
+  } catch {
+    return null
+  }
+}

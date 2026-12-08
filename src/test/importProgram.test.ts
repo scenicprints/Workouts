@@ -72,7 +72,7 @@ describe('importProgram', () => {
   })
   it('imports the fat-loss program: 5 routines, 2 custom exercises, supersets intact', async () => {
     const r = await importProgram({ ...(fatLoss as ProgramFile), deloadDropSet: true }, { unit: 'lb', database })
-    expect(r.createdExercises.sort()).toEqual(['Barbell Curl', 'Dumbbell Squat', 'Incline Treadmill Walk'])
+    expect(r.createdExercises.sort()).toEqual(['Barbell Curl', 'Dumbbell Squat'])
     expect(r.warnings).toEqual([])
     expect(r.routineIds).toHaveLength(5)
     const plan = (await database.plans.get(r.planId))!

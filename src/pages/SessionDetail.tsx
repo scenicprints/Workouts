@@ -7,6 +7,7 @@ import { useExerciseMap, useUnit } from '../hooks/useSettings'
 import { estimate1RM, hitAllTargets, sessionSetCount, sessionVolume } from '../lib/progression'
 import { formatDateTime, formatDuration, formatWeight } from '../lib/format'
 import { closePad, openPad } from '../lib/pad'
+import { summarizeCardio } from '../lib/cardio'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { ReadinessCard } from '../components/Readiness'
 import { groupEntries } from '../lib/superset'
@@ -38,7 +39,7 @@ export function SessionDetail() {
     void save(session!.entries.map((x, i) => (i === ei ? { ...x, sets: [...x.sets, next] } : x)))
   }
   function removeSet(ei: number, si: number) {
-    const entries = session!.entries.map((e, i) => (i === ei ? { ...e, sets: e.sets.filter((_, j) => j !== si) } : e)).filter((e) => e.sets.length > 0)
+    const entries = session!.entries.map((e, i) => (i === ei ? { ...e, sets: e.sets.filter((_, j) => j !== si) } : e)).filter((e) => e.cardio || e.sets.length > 0)
     void save(entries)
   }
   function removeExercise(ei: number) {
@@ -133,6 +134,7 @@ export function SessionDetail() {
                     <span className="pill pill--warn">Repeat next time</span>
                   ) : null}
                 </div>
+                {e.cardio ? <p className="small" style={{ margin: '8px 0 0' }}>Cardio · {summarizeCardio(e.cardio, unit)}</p> : null}
                 <ul className="list" style={{ marginTop: 8 }}>
                   {e.sets.map((s, j) => (
                     <li key={j} className="row row--between small">

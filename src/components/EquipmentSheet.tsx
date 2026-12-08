@@ -23,11 +23,14 @@ export function EquipmentSheet({ exercise, unit, onClose }: { exercise: Exercise
   const learned = useLiveQuery(async () => learnStep(loggedWeights(await db.sessions.toArray(), exercise.id!), unit), [exercise.id, unit])
   const [editing, setEditing] = useState<Gear | 'new' | null>(null)
 
+  /** Link and close: the tag on the exercise now names the equipment, which is the confirmation. */
   async function link(gearId: number | undefined) {
     await db.exercises.update(exercise.id!, { gearId })
+    onClose()
   }
 
   const fallback = equipmentStep(exercise, unit)
+  const current = gear.find((g) => g.id === exercise.gearId)
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
       <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Equipment for ${exercise.name}`}>
@@ -44,12 +47,21 @@ export function EquipmentSheet({ exercise, unit, onClose }: { exercise: Exercise
             linkedCount={editing === 'new' ? 0 : (linked?.get(editing.id!) ?? 0)}
             onSaved={async (id) => {
               if (editing === 'new') await link(id)
-              setEditing(null)
+              else setEditing(null)
             }}
             onDeleted={() => setEditing(null)}
           />
         ) : (
           <>
+            <p className="small" style={{ margin: 0 }}>
+              {current ? (
+                <>
+                  Linked to <strong>{current.name}</strong>.
+                </>
+              ) : (
+                'Not linked to any equipment yet.'
+              )}
+            </p>
             <p className="muted small" style={{ margin: 0 }}>
               What is this exercise done on? Set a piece of equipment up once and every exercise linked to it shares its step, lightest and heaviest weight. Changes apply from the next session.
             </p>

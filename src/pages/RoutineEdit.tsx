@@ -7,6 +7,7 @@ import { useDefaultRest, useExerciseMap, useUnit } from '../hooks/useSettings'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { NumberField } from '../components/NumberField'
 import { newGroupId } from '../lib/superset'
+import { isCardio } from '../lib/cardio'
 
 export function RoutineEdit() {
   const { id } = useParams()
@@ -25,8 +26,11 @@ function RoutineEditor({ initial }: { initial: Routine }) {
   const unit = useUnit()
   const defaultRest = useDefaultRest()
   const exercises = useExerciseMap()
+  const gearById = useLiveQuery(async () => new Map((await db.gear.toArray()).map((g) => [g.id!, g])), [])
   const [routine, setRoutine] = useState<Routine>(initial)
   const [picking, setPicking] = useState(false)
+  // Index of the row being swapped for another exercise, or null.
+  const [swapping, setSwapping] = useState<number | null>(null)
 
   const step = unit === 'kg' ? 2.5 : 5
   const patchItem = (i: number, patch: Partial<RoutineItem>) => setRoutine({ ...routine, items: routine.items.map((it, j) => (j === i ? { ...it, ...patch } : it)) })
@@ -38,8 +42,24 @@ function RoutineEditor({ initial }: { initial: Routine }) {
     setRoutine({ ...routine, items })
   }
   function add(ex: Exercise) {
+    // Cardio is one block of minutes, kept in `reps`; no sets, rest or load.
+    if (isCardio(ex)) {
+      setRoutine({ ...routine, items: [...routine.items, { exerciseId: ex.id!, sets: 1, reps: 20, restSec: 0, weight: 0, increment: 0 }] })
+      setPicking(false)
+      return
+    }
     setRoutine({ ...routine, items: [...routine.items, { exerciseId: ex.id!, sets: 3, reps: ex.bodyweight ? 10 : 8, restSec: defaultRest, weight: 0, increment: ex.bodyweight ? 0 : step }] })
     setPicking(false)
+  }
+  /**
+   * Put another exercise in this row: sets, reps, rest and superset stay, the start weight goes back
+   * to 0 (a different movement, so the first session suggests one), and the increment follows the
+   * new exercise (none for bodyweight).
+   */
+  function swap(i: number, ex: Exercise) {
+    if (isCardio(ex)) patchItem(i, { exerciseId: ex.id!, sets: 1, reps: isCardio(exercises?.get(routine.items[i].exerciseId)) ? routine.items[i].reps : 20, restSec: 0, weight: 0, increment: 0, minReps: undefined, group: undefined })
+    else patchItem(i, { exerciseId: ex.id!, weight: 0, increment: ex.bodyweight ? 0 : routine.items[i].increment || step })
+    setSwapping(null)
   }
   async function save() {
     const name = routine.name.trim() || 'Untitled routine'
@@ -92,11 +112,14 @@ function RoutineEditor({ initial }: { initial: Routine }) {
           <div className="card" key={`${item.exerciseId}-${i}`}>
             <div className="item-row">
               <div>
-                <EquipmentTag exercise={ex} />
+                <EquipmentTag exercise={ex} gear={gearById?.get(ex?.gearId ?? -1)} />
                 <h3 style={{ margin: 0 }}>{ex?.name ?? 'Exercise'}</h3>
                 <span className="muted small">{ex?.muscle}</span>
               </div>
               <div className="row" style={{ gap: 2 }}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSwapping(i)} aria-label={`Swap ${ex?.name ?? 'exercise'}`}>
+                  Swap
+                </button>
                 <button type="button" className="btn btn--ghost btn--sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
                   ↑
                 </button>
@@ -126,6 +149,11 @@ function RoutineEditor({ initial }: { initial: Routine }) {
                 <span className="small muted">Superset with {exercises?.get(routine.items[i + 1].exerciseId)?.name ?? 'next'}</span>
               </label>
             ) : null}
+            {isCardio(ex) ? (
+              <div className="item-row__fields">
+                <NumberField label="Minutes" value={item.reps} onChange={(reps) => patchItem(i, { reps: Math.max(1, reps) })} min={1} step={5} compact integer />
+              </div>
+            ) : (
             <div className="item-row__fields">
               <NumberField label="Sets" value={item.sets} onChange={(sets) => patchItem(i, { sets: Math.max(1, sets) })} min={1} compact integer />
               <NumberField label={item.minReps ? 'Top reps' : 'Reps'} value={item.reps} onChange={(reps) => patchItem(i, { reps: Math.max(1, reps), minReps: item.minReps && item.minReps < Math.max(1, reps) ? item.minReps : undefined })} min={1} compact integer />
@@ -134,6 +162,7 @@ function RoutineEditor({ initial }: { initial: Routine }) {
               <NumberField label={`Start (${unit})`} value={item.weight} onChange={(weight) => patchItem(i, { weight })} step={step} compact />
               <NumberField label={`Step (${unit})`} value={item.increment} onChange={(increment) => patchItem(i, { increment })} step={unit === 'kg' ? 1.25 : 2.5} compact />
             </div>
+            )}
           </div>
         )
       })}
@@ -150,6 +179,15 @@ function RoutineEditor({ initial }: { initial: Routine }) {
         </button>
       ) : null}
       {picking ? <ExercisePicker onPick={add} onClose={() => setPicking(false)} /> : null}
+      {swapping !== null ? (
+        <ExercisePicker
+          title={`Swap ${exercises?.get(routine.items[swapping]?.exerciseId)?.name ?? 'exercise'}`}
+          prefer={(e) => e.muscle === exercises?.get(routine.items[swapping]?.exerciseId)?.muscle}
+          excludeId={routine.items[swapping]?.exerciseId}
+          onPick={(ex) => swap(swapping, ex)}
+          onClose={() => setSwapping(null)}
+        />
+      ) : null}
     </div>
   )
 }

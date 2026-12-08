@@ -11,7 +11,7 @@ interface Props {
   excludeId?: number
 }
 
-const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Other']
+const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs', 'Hamstrings', 'Glutes', 'Calves', 'Core', 'Cardio', 'Other']
 const NONE: Exercise[] = []
 
 export function ExercisePicker({ onPick, onClose, title = 'Add exercise', prefer, excludeId }: Props) {
@@ -33,7 +33,7 @@ export function ExercisePicker({ onPick, onClose, title = 'Add exercise', prefer
   async function create() {
     const name = newName.trim()
     if (!name) return
-    const id = await db.exercises.add({ name, muscle: newMuscle, equipment: newBodyweight ? 'Bodyweight' : 'Other', bodyweight: newBodyweight, custom: true, createdAt: Date.now() })
+    const id = await db.exercises.add({ name, muscle: newMuscle, equipment: newMuscle === 'Cardio' ? 'Cardio' : newBodyweight ? 'Bodyweight' : 'Other', bodyweight: newBodyweight, custom: true, createdAt: Date.now() })
     const ex = await db.exercises.get(id)
     if (ex) onPick(ex)
   }

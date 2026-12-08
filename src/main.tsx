@@ -7,6 +7,7 @@ import App from './App.tsx'
 import { seedIfEmpty, topUpLibrary } from './db'
 import { ensureUnitDefault } from './hooks/useSettings'
 import { markWebUpdate } from './lib/update'
+import { applyOneTimeFixes } from './lib/oneTimeFixes'
 
 const updateSW = registerSW({
   immediate: true,
@@ -18,6 +19,7 @@ const updateSW = registerSW({
 void seedIfEmpty()
   .then(() => topUpLibrary())
   .then(() => ensureUnitDefault())
+  .then(() => applyOneTimeFixes())
   .finally(() => {
     createRoot(document.getElementById('root')!).render(
       <StrictMode>

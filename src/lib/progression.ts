@@ -198,7 +198,7 @@ export function recentEntriesFor(sessions: Session[], exerciseId: number, routin
     .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
   const out: SessionEntry[] = []
   for (const s of finished) {
-    const entry = s.entries.find((e) => e.exerciseId === exerciseId && e.sets.some((x) => x.done))
+    const entry = s.entries.find((e) => e.exerciseId === exerciseId && (e.cardio ? e.cardio.done : e.sets.some((x) => x.done)))
     if (entry) out.push(entry)
     if (out.length >= count) break
   }

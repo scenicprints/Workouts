@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { CardioLog } from './lib/cardio'
 
 export type Unit = 'kg' | 'lb'
 
@@ -22,6 +23,7 @@ export type Pattern =
   | 'iso_calves'
   | 'core'
   | 'carry'
+  | 'cardio'
 
 export interface Exercise {
   id?: number
@@ -126,6 +128,8 @@ export interface SessionEntry {
   group?: string
   /** Why the target is what it is this session ("+5 lb", "held: recovery amber"). Set when the session starts. */
   note?: string
+  /** Cardio done in place of sets (see lib/cardio.ts). Cardio entries have no sets. */
+  cardio?: CardioLog
 }
 
 /** The readiness read taken when a session started, kept so the session can explain itself later. */
@@ -312,6 +316,7 @@ export const SEED_EXERCISES: SeedExercise[] = [
   ['Tricep Pushdown', 'Arms', 'Cable', 'iso_triceps'],
   ['Skull Crusher', 'Arms', 'Barbell', 'iso_triceps'],
   ['Overhead Tricep Extension', 'Arms', 'Cable', 'iso_triceps'],
+  ['Cable Skull Crusher', 'Arms', 'Cable', 'iso_triceps'],
   ['Leg Extension', 'Legs', 'Machine', 'iso_quads'],
   ['Leg Curl', 'Hamstrings', 'Machine', 'iso_hams'],
   ['Cable Kickback', 'Glutes', 'Cable', 'iso_glutes'],
@@ -324,6 +329,14 @@ export const SEED_EXERCISES: SeedExercise[] = [
   ['Ab Wheel Rollout', 'Core', 'Bodyweight', 'core', false, true],
   ["Farmer's Carry", 'Core', 'Dumbbell', 'carry', true],
   ['Kettlebell Swing', 'Glutes', 'Kettlebell', 'hinge', true],
+  // Cardio: logged as time, distance and heart rate, never as sets (see lib/cardio.ts)
+  ['Incline Treadmill Walk', 'Cardio', 'Cardio', 'cardio'],
+  ['Treadmill Run', 'Cardio', 'Cardio', 'cardio'],
+  ['Stationary Bike', 'Cardio', 'Cardio', 'cardio'],
+  ['Elliptical', 'Cardio', 'Cardio', 'cardio'],
+  ['Rowing Machine', 'Cardio', 'Cardio', 'cardio'],
+  ['Stair Climber', 'Cardio', 'Cardio', 'cardio'],
+  ['Outdoor Walk', 'Cardio', 'Cardio', 'cardio'],
 ]
 
 /** Insert the built-in exercise library on first run. Safe to call repeatedly. */
