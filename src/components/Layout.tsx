@@ -7,6 +7,8 @@ import { RestTimerBar } from './RestTimerBar'
 import { NumberPad } from './NumberPad'
 import { UpdateBanner } from './UpdateBanner'
 import { unlockAudio } from '../lib/alerts'
+import { closePad } from '../lib/pad'
+import { useEffect } from 'react'
 import { useHealthAutoSync } from '../hooks/useHealthAutoSync'
 import { useApplyTheme } from '../hooks/useTheme'
 
@@ -23,6 +25,8 @@ export function Layout() {
   const location = useLocation()
   useHealthAutoSync()
   useApplyTheme()
+  // Changing tabs or pages never leaves the keypad up over the new page.
+  useEffect(() => closePad(), [location.pathname])
   return (
     <div className="app" onPointerDown={unlockAudio}>
       <main className="page">

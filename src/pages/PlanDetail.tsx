@@ -95,6 +95,12 @@ export function PlanDetail() {
             </div>
             <p className="muted small">
               {routineName(nextDay?.routineId ?? null)} · {count.before + 1} of {count.total} in the plan
+              {nextDay?.routineId ? (
+                <>
+                  {' · '}
+                  <Link to={`/routines/${nextDay.routineId}/edit`}>Edit exercises</Link>
+                </>
+              ) : null}
             </p>
             <div className="progress" style={{ marginBottom: 10 }}>
               <div style={{ width: `${(count.before / Math.max(count.total, 1)) * 100}%` }} />

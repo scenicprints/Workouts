@@ -3,6 +3,7 @@ import { hasRepRange, nextTarget, nextWorkoutIndex, planPosition, recentEntriesF
 import { assessReadiness, canAssess, type Readiness } from './readiness'
 import { formatWeight } from './format'
 import { loggedWeights, resolveStep } from './loadStep'
+import { entryHasWork, isCardio, newCardioEntry } from './cardio'
 
 /** In-progress sessions store finishedAt = 0 so Dexie can index them. */
 export const IN_PROGRESS = 0
@@ -104,6 +105,9 @@ export async function startRoutineSession(routine: Routine, options: StartOption
   if (rules?.dropSet || earlyDeload) dropSet = true
   const entries: SessionEntry[] = routine.items.map((item) => {
     const [previous, ...older] = recentEntriesFor(history, item.exerciseId, routine.id, 5)
+    // Cardio has no progression: the routine's reps are its minutes, and last time's machine settings carry over.
+    const cardioExercise = exercises.get(item.exerciseId)
+    if (isCardio(cardioExercise)) return newCardioEntry(cardioExercise!, item.reps, previous, unit)
     const firstReps = hasRepRange(item) ? (item.minReps as number) : item.reps
     const suggestedWeight = !previous && item.weight <= 0 ? suggestStartingWeight(finished, item.exerciseId, firstReps, unit) : undefined
     const exercise = exercises.get(item.exerciseId)
@@ -149,9 +153,10 @@ export async function finishSession(id: number): Promise<void> {
   const session = await db.sessions.get(id)
   if (!session) return
   // Drop sets that were never completed so history only shows real work.
+  // Cardio stays when it was finished.
   const entries = session.entries
     .map((e) => ({ ...e, sets: e.sets.filter((s) => s.done) }))
-    .filter((e) => e.sets.length > 0)
+    .filter(entryHasWork)
   await db.sessions.update(id, { finishedAt: Date.now(), entries })
   if (session.planId) {
     const plan = await db.plans.get(session.planId)

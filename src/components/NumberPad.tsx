@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { type RefObject, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Delete, X } from 'lucide-react'
 import { closePad, getPadState, subscribePad, type PadRequest } from '../lib/pad'
 
@@ -14,9 +14,54 @@ export function NumberPad() {
   return <PadSheet key={seq} req={req} />
 }
 
+/** The nearest ancestor that scrolls on its own (a sheet), or null for the page itself. */
+function scrollParent(el: Element): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p
+  }
+  return null
+}
+
+/**
+ * While the keypad is up, tell the page how tall it is (--pad-h, body.pad-open) so the page and any
+ * open sheet leave that much room at the bottom and everything behind the keypad can be scrolled
+ * into view. Then lift the field being edited above the keypad if it is covered.
+ */
+function useMakeRoom(ref: RefObject<HTMLDivElement | null>, anchor: Element | null | undefined) {
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const setHeight = () => root.style.setProperty('--pad-h', `${el.offsetHeight}px`)
+    setHeight()
+    document.body.classList.add('pad-open')
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(setHeight) : null
+    ro?.observe(el)
+    return () => {
+      ro?.disconnect()
+      // A new request mounts its own keypad and sets these again in the same commit.
+      document.body.classList.remove('pad-open')
+      root.style.removeProperty('--pad-h')
+    }
+  }, [ref])
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !anchor || !anchor.isConnected || el.contains(anchor)) return
+    const covered = anchor.getBoundingClientRect().bottom - (el.getBoundingClientRect().top - 16)
+    if (covered <= 0) return
+    const box = scrollParent(anchor)
+    if (box) box.scrollBy({ top: covered, behavior: 'smooth' })
+    else window.scrollBy({ top: covered, behavior: 'smooth' })
+  }, [ref, anchor])
+}
+
 function PadSheet({ req }: { req: PadRequest }) {
   const [text, setText] = useState(() => format(req.value))
   const [fresh, setFresh] = useState(true)
+  const ref = useRef<HTMLDivElement>(null)
+  useMakeRoom(ref, req.anchor)
 
   const commit = (next: string) => {
     setText(next)
@@ -48,7 +93,7 @@ function PadSheet({ req }: { req: PadRequest }) {
   const step = req.step ?? 1
 
   return (
-    <div className="keypad" role="dialog" aria-label={`Enter ${req.label}`}>
+    <div ref={ref} className="keypad" role="dialog" aria-label={`Enter ${req.label}`}>
       <div className="keypad__head">
         <div>
           <div className="keypad__label">{req.label}</div>

@@ -16,6 +16,8 @@ import { PlateCalculator } from '../components/PlateCalculator'
 import { EquipmentSheet } from '../components/EquipmentSheet'
 import { onSessionFinished } from '../lib/health'
 import { groupEntries, interleaveSets, newGroupId } from '../lib/superset'
+import { distanceUnit, entryHasWork, entryUnfinished, isCardio, newCardioEntry, speedUnit, summarizeCardio, usesIncline, type CardioLog } from '../lib/cardio'
+import { vitalsFor } from '../lib/health'
 
 const NO_SESSIONS: Session[] = []
 
@@ -40,7 +42,12 @@ function StartWorkout() {
           <div className="hero__eyebrow">
             {next.plan.name} · Week {next.week}
           </div>
-          <div className="hero__title">{next.routine.name}</div>
+          <div className="row row--between" style={{ alignItems: 'baseline' }}>
+            <div className="hero__title">{next.routine.name}</div>
+            <Link to={`/routines/${next.routine.id}/edit`} className="btn btn--ghost btn--sm">
+              Edit
+            </Link>
+          </div>
           <div className="hero__meta">
             {next.label} · {next.routine.items.length} exercises
             {next.isDeload ? ' · deload week' : ''}
@@ -123,7 +130,7 @@ function ActiveWorkout({ session }: { session: Session }) {
     if (done && timerOn) restTimer.start(set.kind === 'warmup' ? Math.min(60, e.restSec || defaultRest) : e.restSec || defaultRest)
     // When the last set of an exercise is logged, open the next unfinished one.
     if (done && sets.every((s) => s.done)) {
-      const next = session.entries.findIndex((x, i) => i > ei && x.sets.some((s) => !s.done))
+      const next = session.entries.findIndex((x, i) => i > ei && entryUnfinished(x))
       if (next !== -1) setOpen(next)
     }
   }
@@ -153,8 +160,43 @@ function ActiveWorkout({ session }: { session: Session }) {
   function setRest(ei: number, restSec: number) {
     void save(session.entries.map((e, i) => (i === ei ? { ...e, restSec } : e)))
   }
+  function updateCardio(ei: number, patch: Partial<CardioLog>) {
+    return save(session.entries.map((e, i) => (i === ei && e.cardio ? { ...e, cardio: { ...e.cardio, ...patch } } : e)))
+  }
+  /** Finish (or reopen) a cardio block. Fills heart rate and calories from the watch for its window. */
+  async function logCardio(ei: number) {
+    const c = session.entries[ei].cardio
+    if (!c) return
+    if (c.done) return void updateCardio(ei, { done: false })
+    const now = Date.now()
+    const endedAt = c.startedAt ? (c.endedAt ?? now) : undefined
+    const minutes = c.startedAt && !c.endedAt ? Math.max(1, Math.round((now - c.startedAt) / 60000)) : c.minutes
+    await updateCardio(ei, { done: true, endedAt, minutes })
+    const next = session.entries.findIndex((x, i) => i > ei && entryUnfinished(x))
+    if (next !== -1) setOpen(next)
+    // The watch's numbers for exactly the timed stretch, else the last `minutes` before now.
+    const start = c.startedAt ?? now - minutes * 60000
+    const v = await vitalsFor(start, endedAt ?? now)
+    if (v) {
+      const fresh = await db.sessions.get(id)
+      const cur = fresh?.entries[ei]?.cardio
+      if (fresh && cur) {
+        const patch: Partial<CardioLog> = {}
+        if (v.hrAvg && !cur.hrAvg) patch.hrAvg = Math.round(v.hrAvg)
+        if (v.hrMax && !cur.hrMax) patch.hrMax = Math.round(v.hrMax)
+        if (v.calories && !cur.calories) patch.calories = Math.round(v.calories)
+        if (Object.keys(patch).length) await db.sessions.update(id, { entries: fresh.entries.map((e, i) => (i === ei && e.cardio ? { ...e, cardio: { ...e.cardio, ...patch } } : e)) })
+      }
+    }
+  }
   function addExercise(ex: Exercise) {
     const prev = latestEntryFor(history, ex.id!)
+    if (isCardio(ex)) {
+      void save([...session.entries, newCardioEntry(ex, prev?.cardio?.minutes ?? 20, prev, unit)])
+      setPicking(null)
+      setOpen(session.entries.length)
+      return
+    }
     const template = prev?.sets.filter((s) => s.kind !== 'warmup').at(-1)
     const sets: SetEntry[] = Array.from({ length: prev?.sets.filter((s) => s.kind !== 'warmup').length || 3 }, () => ({ reps: template?.reps ?? 8, weight: template?.weight ?? 0, done: false, kind: 'work' }))
     void save([...session.entries, { exerciseId: ex.id!, restSec: prev?.restSec ?? defaultRest, increment: prev?.increment ?? (unit === 'kg' ? 2.5 : 5), sets }])
@@ -163,6 +205,18 @@ function ActiveWorkout({ session }: { session: Session }) {
   }
   function swapExercise(ei: number, ex: Exercise) {
     const prev = latestEntryFor(history, ex.id!)
+    const cur = session.entries[ei]
+    // Lift ↔ cardio changes what the entry holds, so it starts fresh in the new form.
+    if (isCardio(ex) || cur.cardio) {
+      const fresh: SessionEntry = isCardio(ex)
+        ? cur.cardio
+          ? { ...cur, exerciseId: ex.id! }
+          : newCardioEntry(ex, prev?.cardio?.minutes ?? 20, prev, unit)
+        : { exerciseId: ex.id!, restSec: prev?.restSec ?? defaultRest, increment: prev?.increment ?? (unit === 'kg' ? 2.5 : 5), sets: Array.from({ length: 3 }, () => ({ reps: 8, weight: 0, done: false, kind: 'work' as const })) }
+      void save(session.entries.map((e, i) => (i === ei ? fresh : e)))
+      setPicking(null)
+      return
+    }
     const template = prev?.sets.filter((s) => s.kind !== 'warmup').at(-1)
     void save(
       session.entries.map((e, i) =>
@@ -183,7 +237,7 @@ function ActiveWorkout({ session }: { session: Session }) {
     void save(session.entries.map((e, i) => (i === ei ? { ...e, group: undefined } : e)))
   }
   async function finish() {
-    const doneSets = session.entries.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
+    const doneSets = session.entries.filter(entryHasWork).length
     if (doneSets === 0 && !confirm('No sets were completed. Finish anyway? The workout will be saved as empty.')) return
     restTimer.stop()
     await finishSession(id)
@@ -204,7 +258,10 @@ function ActiveWorkout({ session }: { session: Session }) {
   const blocks = groupEntries(session.entries)
   const name = (ei: number) => exercises?.get(session.entries[ei].exerciseId)?.name ?? 'Exercise'
   const gearOf = (indices: number[]) => {
-    const labels = indices.map((ei) => equipmentLabel(exercises?.get(session.entries[ei].exerciseId)))
+    const labels = indices.map((ei) => {
+      const ex = exercises?.get(session.entries[ei].exerciseId)
+      return gearById?.get(ex?.gearId ?? -1)?.name ?? equipmentLabel(ex)
+    })
     return labels.every((l) => l === labels[0]) ? labels[0] : labels.map((l) => l ?? '?').join(' + ')
   }
 
@@ -258,6 +315,41 @@ function ActiveWorkout({ session }: { session: Session }) {
       {blocks.map((block) => {
         const isOpen = block.indices.includes(open)
         const key = block.indices.join('-')
+        const cardioEntry = !block.group ? session.entries[block.indices[0]].cardio : undefined
+        if (!isOpen && cardioEntry) {
+          return (
+            <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                <span className="exercise__title">{name(block.indices[0])}</span>
+                <span className="muted small">Cardio · {cardioEntry.done ? `Done · ${summarizeCardio(cardioEntry, unit)}` : `${cardioEntry.targetMinutes ?? cardioEntry.minutes} min`}</span>
+              </span>
+              {cardioEntry.done ? (
+                <span className="set__check" aria-pressed="true" style={{ width: 32, height: 32 }}>
+                  <Check size={16} strokeWidth={2} />
+                </span>
+              ) : (
+                <ChevronDown size={18} className="muted" />
+              )}
+            </button>
+          )
+        }
+        if (cardioEntry) {
+          const ei = block.indices[0]
+          return (
+            <CardioPanel
+              key={key}
+              log={cardioEntry}
+              exercise={exercises?.get(session.entries[ei].exerciseId)}
+              exerciseId={session.entries[ei].exerciseId}
+              note={session.entries[ei].note}
+              unit={unit}
+              onUpdate={(patch) => void updateCardio(ei, patch)}
+              onLog={() => void logCardio(ei)}
+              onSwap={() => setPicking(ei)}
+              onRemove={() => removeExercise(ei)}
+            />
+          )
+        }
         if (!isOpen) {
           const work = block.indices.flatMap((ei) => session.entries[ei].sets.filter((s) => s.kind !== 'warmup'))
           const done = work.filter((s) => s.done).length
@@ -311,7 +403,7 @@ function ActiveWorkout({ session }: { session: Session }) {
             </div>
             <ul className="list">
               {session.entries.map((e, i) =>
-                i === linking ? null : (
+                i === linking || e.cardio ? null : (
                   <li key={i}>
                     <button type="button" className="list__item" onClick={() => linkSuperset(linking, i)}>
                       <span className="list__title">{name(i)}</span>
@@ -336,7 +428,7 @@ function formatNum(v: number): string {
 }
 
 function firstUnfinished(session: Session): number {
-  const i = session.entries.findIndex((e) => e.sets.some((s) => !s.done))
+  const i = session.entries.findIndex(entryUnfinished)
   return i === -1 ? Math.max(0, session.entries.length - 1) : i
 }
 
@@ -429,12 +521,27 @@ function SetRowView({ p, si, label, prev, prefix }: { p: PanelProps; si: number;
   )
 }
 
+/** Plates only mean something on a bar: the linked equipment decides, else the library's kind. */
+function isBarbell(p: PanelProps): boolean {
+  if (p.gear) return /barbell|\bbar\b|smith|rack/i.test(p.gear.name)
+  return p.exercise?.equipment?.toLowerCase() === 'barbell'
+}
+
+/** The weight the plate calculator opens on: the next set's, else its target, else last time's. */
+function plateStart(p: PanelProps, si: number): number {
+  const s = p.entry.sets[si]
+  return s?.weight || s?.targetWeight || p.previous?.sets.filter((x) => x.kind !== 'warmup').at(-1)?.weight || 0
+}
+
 function ExerciseMenu({ p, open, onToggle, onPlates, onEquipment }: { p: PanelProps; open: boolean; onToggle: () => void; onPlates: () => void; onEquipment: () => void }) {
   return (
     <>
-      <button type="button" className="btn btn--icon" onClick={onToggle} aria-label="Exercise options" aria-expanded={open}>
-        <MoreHorizontal size={20} />
-      </button>
+      {/* The header copy is the toggle; the open copy below it is just the row of options. */}
+      {!open ? (
+        <button type="button" className="btn btn--icon" onClick={onToggle} aria-label="Exercise options">
+          <MoreHorizontal size={20} />
+        </button>
+      ) : null}
       {open ? (
         <div className="row" style={{ marginBottom: 12, width: '100%' }}>
           {p.timerOn ? <NumberField label="Rest" suffix="s" value={p.entry.restSec} onChange={p.onRest} step={15} compact integer /> : null}
@@ -453,9 +560,11 @@ function ExerciseMenu({ p, open, onToggle, onPlates, onEquipment }: { p: PanelPr
               <Link2 size={14} /> Superset
             </button>
           )}
-          <button type="button" className="btn btn--sm" onClick={onPlates}>
-            Plates
-          </button>
+          {isBarbell(p) ? (
+            <button type="button" className="btn btn--sm" onClick={onPlates}>
+              Plates
+            </button>
+          ) : null}
           {p.exercise ? (
             <button type="button" className="btn btn--sm" onClick={onEquipment}>
               Equipment
@@ -480,7 +589,7 @@ function ExercisePanel(p: PanelProps) {
     <div className="card card--exercise">
       <div className="exercise__head">
         <div style={{ minWidth: 0 }}>
-          <EquipmentTag exercise={p.exercise} />
+          <EquipmentTag exercise={p.exercise} gear={p.gear} />
           <h2 className="exercise__title">
             <Link to={`/exercises/${p.entry.exerciseId}`}>{p.exercise?.name ?? 'Exercise'}</Link>
           </h2>
@@ -489,9 +598,9 @@ function ExercisePanel(p: PanelProps) {
           </span>
           {p.entry.note ? <span className="small" style={{ display: 'block' }}>{p.entry.note}</span> : null}
         </div>
-        <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => !m)} onPlates={() => setPlates(p.entry.sets[nextUp === -1 ? p.entry.sets.length - 1 : nextUp]?.weight ?? 0)} onEquipment={() => setEquip(true)} />
+        <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => !m)} onPlates={() => setPlates(plateStart(p, nextUp === -1 ? p.entry.sets.length - 1 : nextUp))} onEquipment={() => setEquip(true)} />
       </div>
-      {menu ? <ExerciseMenu p={p} open onToggle={() => setMenu(false)} onPlates={() => setPlates(p.entry.sets[nextUp === -1 ? p.entry.sets.length - 1 : nextUp]?.weight ?? 0)} onEquipment={() => setEquip(true)} /> : null}
+      {menu ? <ExerciseMenu p={p} open onToggle={() => setMenu(false)} onPlates={() => setPlates(plateStart(p, nextUp === -1 ? p.entry.sets.length - 1 : nextUp))} onEquipment={() => setEquip(true)} /> : null}
       {equip && p.exercise ? <EquipmentSheet exercise={p.exercise} unit={p.unit} onClose={() => setEquip(false)} /> : null}
 
       <div className="setgrid" role="table">
@@ -533,7 +642,7 @@ function SupersetPanel({ panels, names }: { panels: PanelProps[]; names: string[
       {panels.map((p, i) => (
         <div key={i} className="exercise__head" style={{ marginBottom: 6 }}>
           <div style={{ minWidth: 0 }}>
-            <EquipmentTag exercise={p.exercise} />
+            <EquipmentTag exercise={p.exercise} gear={p.gear} />
             <h2 className="exercise__title" style={{ fontSize: '1.05rem' }}>
               <span className="muted">{letters[i]} </span>
               <Link to={`/exercises/${p.entry.exerciseId}`}>{names[i]}</Link>
@@ -541,10 +650,10 @@ function SupersetPanel({ panels, names }: { panels: PanelProps[]; names: string[
             <span className="muted small">{labelled[i].prevWork.length ? `last ${labelled[i].prevWork.map((s) => `${formatNum(s.weight)}×${s.reps}`).join(', ')}` : p.exercise?.muscle}</span>
             {p.entry.note ? <span className="small" style={{ display: 'block' }}>{p.entry.note}</span> : null}
           </div>
-          <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => (m === i ? null : i))} onPlates={() => setPlates(p.entry.sets.find((s) => !s.done)?.weight ?? 0)} onEquipment={() => setEquip(i)} />
+          <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => (m === i ? null : i))} onPlates={() => setPlates(plateStart(p, Math.max(0, p.entry.sets.findIndex((s) => !s.done))))} onEquipment={() => setEquip(i)} />
         </div>
       ))}
-      {menu !== null ? <ExerciseMenu p={panels[menu]} open onToggle={() => setMenu(null)} onPlates={() => setPlates(panels[menu].entry.sets.find((s) => !s.done)?.weight ?? 0)} onEquipment={() => setEquip(menu)} /> : null}
+      {menu !== null ? <ExerciseMenu p={panels[menu]} open onToggle={() => setMenu(null)} onPlates={() => setPlates(plateStart(panels[menu], Math.max(0, panels[menu].entry.sets.findIndex((s) => !s.done))))} onEquipment={() => setEquip(menu)} /> : null}
       {equip !== null && panels[equip]?.exercise ? <EquipmentSheet exercise={panels[equip].exercise!} unit={panels[equip].unit} onClose={() => setEquip(null)} /> : null}
 
       <div className="setgrid" role="table">
@@ -568,6 +677,113 @@ function SupersetPanel({ panels, names }: { panels: PanelProps[]; names: string[
         ))}
       </div>
       {plates !== null ? <PlateCalculator weight={plates} unit={panels[0].unit} onClose={() => setPlates(null)} /> : null}
+    </div>
+  )
+}
+
+function clock(ms: number): string {
+  const t = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(t / 3600)
+  const m = Math.floor((t % 3600) / 60)
+  const sec = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+/**
+ * One cardio block: an optional timer, then time, distance, speed and incline (or level), and heart
+ * rate and calories, which the watch fills in for the timed stretch when it can.
+ */
+function CardioPanel({ log, exercise, exerciseId, note, unit, onUpdate, onLog, onSwap, onRemove }: { log: CardioLog; exercise: Exercise | undefined; exerciseId: number; note?: string; unit: Unit; onUpdate: (patch: Partial<CardioLog>) => void; onLog: () => void; onSwap: () => void; onRemove: () => void }) {
+  const [menu, setMenu] = useState(false)
+  const running = !!log.startedAt && !log.endedAt && !log.done
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!running) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [running])
+  const incline = usesIncline(exercise)
+  const stop = () => {
+    const end = Date.now()
+    onUpdate({ endedAt: end, minutes: Math.max(1, Math.round((end - log.startedAt!) / 60000)) })
+  }
+  return (
+    <div className="card card--exercise">
+      <div className="exercise__head">
+        <div style={{ minWidth: 0 }}>
+          <span className="equip-tag">Cardio</span>
+          <h2 className="exercise__title">
+            <Link to={`/exercises/${exerciseId}`}>{exercise?.name ?? 'Cardio'}</Link>
+          </h2>
+          <span className="muted small">{log.targetMinutes ? `Goal ${log.targetMinutes} min` : 'Time, distance and heart rate'}</span>
+          {note ? <span className="small" style={{ display: 'block' }}>{note}</span> : null}
+        </div>
+        <button type="button" className="btn btn--icon" onClick={() => setMenu((m) => !m)} aria-label="Cardio options" aria-expanded={menu}>
+          <MoreHorizontal size={20} />
+        </button>
+      </div>
+      {menu ? (
+        <div className="row" style={{ marginBottom: 12 }}>
+          <button type="button" className="btn btn--sm" onClick={onSwap}>
+            Swap
+          </button>
+          <button type="button" className="btn btn--sm btn--danger" onClick={onRemove}>
+            Remove
+          </button>
+        </div>
+      ) : null}
+
+      {!log.done ? (
+        <div className="cardio__timer">
+          {running ? (
+            <>
+              <span className="cardio__clock">{clock(now - log.startedAt!)}</span>
+              <button type="button" className="btn" onClick={stop}>
+                Stop
+              </button>
+            </>
+          ) : log.startedAt && log.endedAt ? (
+            <>
+              <span className="muted small">Timed {clock(log.endedAt - log.startedAt)}</span>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => onUpdate({ startedAt: Date.now(), endedAt: undefined })}>
+                Restart
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn--block" onClick={() => onUpdate({ startedAt: Date.now(), endedAt: undefined })}>
+              Start timer
+            </button>
+          )}
+        </div>
+      ) : null}
+
+      <div className="item-row__fields cardio__fields">
+        <NumberField label="Minutes" value={log.minutes} onChange={(minutes) => onUpdate({ minutes })} step={5} compact />
+        <NumberField label={`Distance (${distanceUnit(unit)})`} value={log.distance ?? 0} onChange={(distance) => onUpdate({ distance: distance || undefined })} step={0.1} compact />
+        {incline ? (
+          <>
+            <NumberField label={`Speed (${speedUnit(unit)})`} value={log.speed ?? 0} onChange={(speed) => onUpdate({ speed: speed || undefined })} step={0.1} compact />
+            <NumberField label="Incline (%)" value={log.incline ?? 0} onChange={(v) => onUpdate({ incline: v || undefined })} step={0.5} compact />
+          </>
+        ) : (
+          <NumberField label="Level" value={log.level ?? 0} onChange={(level) => onUpdate({ level: level || undefined })} step={1} compact />
+        )}
+        <NumberField label="Avg HR (bpm)" value={log.hrAvg ?? 0} onChange={(hrAvg) => onUpdate({ hrAvg: hrAvg || undefined })} step={1} compact integer />
+        <NumberField label="Calories" value={log.calories ?? 0} onChange={(calories) => onUpdate({ calories: calories || undefined })} step={10} compact integer />
+      </div>
+
+      <button type="button" className={`btn btn--block${log.done ? '' : ' btn--primary'}`} style={{ marginTop: 12 }} onClick={onLog}>
+        {log.done ? (
+          <>
+            <Check size={16} /> Logged · {summarizeCardio(log, unit)}
+          </>
+        ) : running ? (
+          'Stop and log'
+        ) : (
+          'Log cardio'
+        )}
+      </button>
+      {!log.done ? <p className="muted small" style={{ margin: '8px 0 0' }}>Heart rate and calories fill in from the watch when you log, if Health Connect is on.</p> : null}
     </div>
   )
 }

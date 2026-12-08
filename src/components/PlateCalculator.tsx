@@ -4,8 +4,13 @@ import { BARS, platesPerSide } from '../lib/plates'
 import { formatWeight } from '../lib/format'
 import { NumberField } from './NumberField'
 
-export function PlateCalculator({ weight, unit, onClose }: { weight: number; unit: Unit; onClose: () => void }) {
+/**
+ * What to put on each side of the bar. Opens on the set's weight; the total can be typed here too,
+ * so it works before a weight is entered or for a different load.
+ */
+export function PlateCalculator({ weight: start, unit, onClose }: { weight: number; unit: Unit; onClose: () => void }) {
   const [bar, setBar] = useState(BARS[unit])
+  const [weight, setWeight] = useState(start > 0 ? start : BARS[unit])
   const result = platesPerSide(weight, unit, bar)
   return (
     <div className="sheet-backdrop" onClick={onClose} role="presentation">
@@ -16,7 +21,10 @@ export function PlateCalculator({ weight, unit, onClose }: { weight: number; uni
             Close
           </button>
         </div>
-        <NumberField label={`Bar (${unit})`} value={bar} onChange={setBar} step={unit === 'kg' ? 5 : 10} compact />
+        <div className="row">
+          <NumberField label={`Total (${unit})`} value={weight} onChange={setWeight} step={unit === 'kg' ? 2.5 : 5} compact />
+          <NumberField label={`Bar (${unit})`} value={bar} onChange={setBar} step={unit === 'kg' ? 5 : 10} compact />
+        </div>
         {result === null ? (
           <p className="muted">Lighter than the bar.</p>
         ) : (

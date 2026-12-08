@@ -1,3 +1,4 @@
+import { cardioMinutes } from '../lib/cardio'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -107,6 +108,12 @@ export function History() {
                 <span className="c-sky">{Math.round(sessionVolume(s)).toLocaleString()}</span>
                 <span>{unit}</span>
               </div>
+              {cardioMinutes([s]) > 0 ? (
+                <div className="hcard__fig">
+                  <span className="c-coral">{Math.round(cardioMinutes([s]))}</span>
+                  <span>cardio min</span>
+                </div>
+              ) : null}
               {s.hrAvg !== undefined ? (
                 <div className="hcard__fig">
                   <span className="c-pink">{Math.round(s.hrAvg)}</span>
