@@ -156,8 +156,9 @@ function RoutineEditor({ initial }: { initial: Routine }) {
             ) : (
             <div className="item-row__fields">
               <NumberField label="Sets" value={item.sets} onChange={(sets) => patchItem(i, { sets: Math.max(1, sets) })} min={1} compact integer />
-              <NumberField label={item.minReps ? 'Top reps' : 'Reps'} value={item.reps} onChange={(reps) => patchItem(i, { reps: Math.max(1, reps), minReps: item.minReps && item.minReps < Math.max(1, reps) ? item.minReps : undefined })} min={1} compact integer />
+              <NumberField label={item.minReps ? 'Top reps' : 'Reps'} value={item.reps} onChange={(reps) => patchItem(i, { reps: Math.max(1, reps), minReps: item.minReps && item.minReps < Math.max(1, reps) ? item.minReps : undefined, backOffReps: item.backOffReps && item.backOffReps < Math.max(1, reps) ? item.backOffReps : undefined })} min={1} compact integer />
               <NumberField label="Min reps" value={item.minReps ?? 0} onChange={(minReps) => patchItem(i, { minReps: minReps > 0 && minReps < item.reps ? minReps : undefined })} min={0} compact integer />
+              <NumberField label="Back-off" value={item.backOffReps ?? 0} onChange={(v) => patchItem(i, { backOffReps: v > 0 && v < item.reps ? v : undefined })} min={0} compact integer />
               <NumberField label="Rest" suffix="s" value={item.restSec} onChange={(restSec) => patchItem(i, { restSec })} step={15} compact integer />
               <NumberField label={`Start (${unit})`} value={item.weight} onChange={(weight) => patchItem(i, { weight })} step={step} compact />
               <NumberField label={`Step (${unit})`} value={item.increment} onChange={(increment) => patchItem(i, { increment })} step={unit === 'kg' ? 1.25 : 2.5} compact />

@@ -12,8 +12,16 @@ export async function activeSession(): Promise<Session | undefined> {
   return db.sessions.where('finishedAt').equals(IN_PROGRESS).first()
 }
 
-function blankSets(count: number, weight: number, reps: number): SetEntry[] {
-  return Array.from({ length: count }, () => ({ reps, weight, done: false, kind: 'work' as const, targetReps: reps, targetWeight: weight }))
+/**
+ * The working sets for one exercise. All of them carry the same target, except that `backOff`
+ * takes reps off the last one - `hitAllTargets` judges each set against its own target and
+ * `targetRepsOf` reads the highest, so an uneven set of targets progresses on the top one.
+ */
+function blankSets(count: number, weight: number, reps: number, backOff = 0): SetEntry[] {
+  return Array.from({ length: count }, (_, i) => {
+    const target = backOff > 0 && count > 1 && i === count - 1 ? Math.max(1, reps - backOff) : reps
+    return { reps: target, weight, done: false, kind: 'work' as const, targetReps: target, targetWeight: weight }
+  })
 }
 
 export async function startEmptySession(name = 'Workout'): Promise<number> {
@@ -135,7 +143,7 @@ export async function startRoutineSession(routine: Routine, options: StartOption
       group: item.group,
       cue: item.cue,
       note: describeTarget(target, unit, readiness),
-      sets: blankSets(sets, target.weight, target.reps),
+      sets: blankSets(sets, target.weight, target.reps, item.backOffReps),
     }
   })
   const stored: SessionReadiness | undefined = readiness ? { level: readiness.level, score: readiness.score, reasons: readiness.reasons, earlyDeload: earlyDeload || undefined } : undefined

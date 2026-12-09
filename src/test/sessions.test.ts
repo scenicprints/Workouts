@@ -26,6 +26,71 @@ async function makeRoutine(cue?: string) {
   return (await database.routines.get(id))!
 }
 
+describe('back-off sets', () => {
+  async function backOffRoutine(sets = 3, reps = 6, backOffReps = 1, minReps?: number) {
+    const press = (await database.exercises.where('name').equals('Leg Press').first())!
+    const id = await database.routines.add({
+      name: 'Heavy',
+      items: [{ exerciseId: press.id!, sets, reps, minReps, restSec: 150, weight: 200, increment: 10, backOffReps }],
+      createdAt: 0,
+      updatedAt: 0,
+    })
+    return (await database.routines.get(id))!
+  }
+
+  it('takes the reps off the last set only', async () => {
+    const id = await sessions.startRoutineSession(await backOffRoutine())
+    const s = (await database.sessions.get(id))!
+    expect(s.entries[0].sets.map((x) => x.targetReps)).toEqual([6, 6, 5])
+    expect(s.entries[0].sets.map((x) => x.reps)).toEqual([6, 6, 5])
+    expect(s.entries[0].sets.every((x) => x.targetWeight === 200)).toBe(true)
+  })
+
+  it('leaves every set alone when there is no back-off', async () => {
+    const id = await sessions.startRoutineSession(await backOffRoutine(3, 6, 0))
+    expect((await database.sessions.get(id))!.entries[0].sets.map((x) => x.targetReps)).toEqual([6, 6, 6])
+  })
+
+  it('has nothing to back off from on a single set', async () => {
+    const id = await sessions.startRoutineSession(await backOffRoutine(1))
+    expect((await database.sessions.get(id))!.entries[0].sets.map((x) => x.targetReps)).toEqual([6])
+  })
+
+  it('counts the session as clean when the back-off set hits its own lower target', async () => {
+    const routine = await backOffRoutine(3, 8, 1, 6) // a 6-8 range, backed off by one
+    const first = await sessions.startRoutineSession(routine)
+    const s = (await database.sessions.get(first))!
+    expect(s.entries[0].sets.map((x) => x.targetReps)).toEqual([6, 6, 5])
+    s.entries[0].sets = s.entries[0].sets.map((x) => ({ ...x, reps: x.targetReps as number, done: true }))
+    await database.sessions.update(first, { entries: s.entries })
+    await sessions.finishSession(first)
+
+    // Reps climb from the top target, and the back-off keeps its one-rep gap.
+    const next = await sessions.startRoutineSession(routine)
+    const n = (await database.sessions.get(next))!
+    expect(n.entries[0].sets.map((x) => x.targetReps)).toEqual([7, 7, 6])
+    expect(n.entries[0].sets[0].targetWeight).toBe(200)
+  })
+
+  it('adds weight once the top target is reached, and the back-off resets with it', async () => {
+    const routine = await backOffRoutine(3, 7, 1, 6) // a 6-7 range, backed off by one
+    /** Train it exactly to target and finish, then report the next session's targets. */
+    async function cleanSession() {
+      const id = await sessions.startRoutineSession(routine)
+      const s = (await database.sessions.get(id))!
+      s.entries[0].sets = s.entries[0].sets.map((x) => ({ ...x, reps: x.targetReps as number, done: true }))
+      await database.sessions.update(id, { entries: s.entries })
+      await sessions.finishSession(id)
+      return s.entries[0].sets.map((x) => [x.targetWeight, x.targetReps])
+    }
+    expect(await cleanSession()).toEqual([[200, 6], [200, 6], [200, 5]])
+    // Reps climb to the top of the range first, the back-off keeping its gap.
+    expect(await cleanSession()).toEqual([[200, 7], [200, 7], [200, 6]])
+    // Only then does the weight go up, and the reps drop back to the bottom.
+    expect(await cleanSession()).toEqual([[210, 6], [210, 6], [210, 5]])
+  })
+})
+
 describe('exercise cues', () => {
   it('copies the routine cue onto the session entry, where the workout screen shows it', async () => {
     const routine = await makeRoutine('Heels on a plate, as deep as you can.')
