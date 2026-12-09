@@ -9,6 +9,7 @@ import { sessionSetCount, sessionVolume } from '../lib/progression'
 import { formatDuration, relativeDay, weeklyStreak } from '../lib/format'
 import { weeklyStats } from '../lib/stats'
 import { loadMyProgram, pendingMyProgram } from '../lib/autoProgram'
+import { loadNextBlock, pendingNextBlock } from '../lib/blocks'
 
 function greeting(d: Date): string {
   const h = d.getHours()
@@ -28,7 +29,9 @@ export function Home() {
   const exercises = useExerciseMap()
   const [now] = useState(() => Date.now())
   const [loadingMine, setLoadingMine] = useState(false)
+  const [loadingBlock, setLoadingBlock] = useState(false)
   const pending = useLiveQuery(() => pendingMyProgram(), [])
+  const nextBlock = useLiveQuery(() => pendingNextBlock(), [])
   const active = useLiveQuery(() => db.sessions.where('finishedAt').equals(0).first(), [])
   const next = useLiveQuery(() => nextPlanWorkout(), [])
   const readiness = useLiveQuery(() => currentReadiness(unit), [unit])
@@ -153,6 +156,38 @@ export function Home() {
           <button type="button" className="btn btn--primary btn--block" onClick={() => skipPlanDay(next.plan)}>
             Skip this workout
           </button>
+        </div>
+      ) : next?.complete ? (
+        <div className="hero">
+          <div className="hero__eyebrow">{next.plan.name} · finished</div>
+          <div className="hero__title">{nextBlock ? `On to ${nextBlock.program.program.name}` : 'Plan complete'}</div>
+          <div className="hero__meta">
+            All {next.plan.weeks} week{next.plan.weeks === 1 ? '' : 's'} are logged.
+            {nextBlock ? ' The next block carries your weights over and changes the exercises.' : ' Load another program when you are ready.'}
+          </div>
+          {nextBlock ? (
+            <button
+              type="button"
+              className="btn btn--primary btn--block btn--lg"
+              disabled={loadingBlock}
+              onClick={async () => {
+                setLoadingBlock(true)
+                try {
+                  const r = await loadNextBlock({ unit })
+                  if (r) navigate(`/plans/${r.planId}`)
+                } finally {
+                  setLoadingBlock(false)
+                }
+              }}
+            >
+              {loadingBlock ? 'Loading…' : 'Start the next block'}
+              <Arrow />
+            </button>
+          ) : null}
+          <Link className={nextBlock ? 'btn btn--ghost btn--sm' : 'btn btn--primary btn--block btn--lg'} style={nextBlock ? { alignSelf: 'center' } : undefined} to="/import">
+            {nextBlock ? 'Pick something else' : 'Load a program'}
+            {nextBlock ? null : <Arrow />}
+          </Link>
         </div>
       ) : (
         <div className="hero">

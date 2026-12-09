@@ -342,6 +342,7 @@ function ActiveWorkout({ session }: { session: Session }) {
               exercise={exercises?.get(session.entries[ei].exerciseId)}
               exerciseId={session.entries[ei].exerciseId}
               note={session.entries[ei].note}
+              cue={session.entries[ei].cue}
               unit={unit}
               onUpdate={(patch) => void updateCardio(ei, patch)}
               onLog={() => void logCardio(ei)}
@@ -597,6 +598,7 @@ function ExercisePanel(p: PanelProps) {
             {[p.exercise?.muscle, p.timerOn ? `rest ${p.entry.restSec}s` : null, prevWork.length ? `last ${prevWork.map((s) => `${formatNum(s.weight)}×${s.reps}`).join(', ')}` : null].filter(Boolean).join(' · ')}
           </span>
           {p.entry.note ? <span className="small" style={{ display: 'block' }}>{p.entry.note}</span> : null}
+          {p.entry.cue ? <span className="exercise__cue">{p.entry.cue}</span> : null}
         </div>
         <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => !m)} onPlates={() => setPlates(plateStart(p, nextUp === -1 ? p.entry.sets.length - 1 : nextUp))} onEquipment={() => setEquip(true)} />
       </div>
@@ -649,6 +651,7 @@ function SupersetPanel({ panels, names }: { panels: PanelProps[]; names: string[
             </h2>
             <span className="muted small">{labelled[i].prevWork.length ? `last ${labelled[i].prevWork.map((s) => `${formatNum(s.weight)}×${s.reps}`).join(', ')}` : p.exercise?.muscle}</span>
             {p.entry.note ? <span className="small" style={{ display: 'block' }}>{p.entry.note}</span> : null}
+            {p.entry.cue ? <span className="exercise__cue">{p.entry.cue}</span> : null}
           </div>
           <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => (m === i ? null : i))} onPlates={() => setPlates(plateStart(p, Math.max(0, p.entry.sets.findIndex((s) => !s.done))))} onEquipment={() => setEquip(i)} />
         </div>
@@ -693,7 +696,7 @@ function clock(ms: number): string {
  * One cardio block: an optional timer, then time, distance, speed and incline (or level), and heart
  * rate and calories, which the watch fills in for the timed stretch when it can.
  */
-function CardioPanel({ log, exercise, exerciseId, note, unit, onUpdate, onLog, onSwap, onRemove }: { log: CardioLog; exercise: Exercise | undefined; exerciseId: number; note?: string; unit: Unit; onUpdate: (patch: Partial<CardioLog>) => void; onLog: () => void; onSwap: () => void; onRemove: () => void }) {
+function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onLog, onSwap, onRemove }: { log: CardioLog; exercise: Exercise | undefined; exerciseId: number; note?: string; cue?: string; unit: Unit; onUpdate: (patch: Partial<CardioLog>) => void; onLog: () => void; onSwap: () => void; onRemove: () => void }) {
   const [menu, setMenu] = useState(false)
   const running = !!log.startedAt && !log.endedAt && !log.done
   const [now, setNow] = useState(() => Date.now())
@@ -717,6 +720,7 @@ function CardioPanel({ log, exercise, exerciseId, note, unit, onUpdate, onLog, o
           </h2>
           <span className="muted small">{log.targetMinutes ? `Goal ${log.targetMinutes} min` : 'Time, distance and heart rate'}</span>
           {note ? <span className="small" style={{ display: 'block' }}>{note}</span> : null}
+          {cue ? <span className="exercise__cue">{cue}</span> : null}
         </div>
         <button type="button" className="btn btn--icon" onClick={() => setMenu((m) => !m)} aria-label="Cardio options" aria-expanded={menu}>
           <MoreHorizontal size={20} />

@@ -1,0 +1,87 @@
+{
+  "name": "Five-Day Cut - Block A (weeks 1-6)",
+  "notes": "Weeks 1-6 of a 13-week cut: lose fat, keep muscle. Five sessions in order - Upper, Lower, Pull, Push, Legs - trained Monday to Friday with the weekend completely off, lifting and cardio both. No squats but the dumbbell squat, no deadlifts, no pull-ups, no dips, no Smith machine, no cable rows, no ankle cuffs, and no curl that puts your arm behind your torso. Every weight starts at 0: on the first session of each exercise pick a load you could do 2-3 more reps with, and the app takes over from there. Everything is a rep range - reps climb to the top of the range, then the weight goes up and reps reset to the bottom. Week 1 is an intro week you run yourself: two sets per exercise, nothing to failure. Weeks 2-6 are full. The app offers Block B when you finish week 6. Eat about 20% under maintenance, 0.8-1.2 g protein per lb, 8-10k steps daily including weekends, and aim to lose 0.5-1% of bodyweight a week.",
+  "mine": true,
+  "next": "cut-5day-block-b",
+  "weeks": 6,
+  "deloadEvery": 0,
+  "deloadDropSet": false,
+  "unit": "lb",
+  "days": [
+    { "label": "Mon", "routine": "Upper A" },
+    { "label": "Tue", "routine": "Lower A" },
+    { "label": "Wed", "routine": "Pull A" },
+    { "label": "Thu", "routine": "Push A" },
+    { "label": "Fri", "routine": "Legs A" }
+  ],
+  "routines": [
+    {
+      "name": "Upper A",
+      "notes": "Machines first, then the pulldown and cable station - no trip to the dumbbell rack. The first three exercises are the heaviest work of the week. Finish with 30 min on the stairmaster.",
+      "exercises": [
+        { "exercise": "Plate-Loaded Bench Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210, "cue": "On an incline if the bench adjusts. Stop one rep short on the last set - this is the heaviest pressing of the week.", "muscle": "Chest", "equipment": "Machine", "pattern": "push_h" },
+        { "exercise": "Machine Shoulder Press", "sets": 2, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "cue": "Elbows down to at least 90 degrees. Only two sets: the press above it has already done most of the work." },
+        { "exercise": "Machine Row - Close Grip", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "cue": "CLOSE grip, elbows tight to your sides, aimed at the lats. Same machine as Wednesday, different job.", "muscle": "Back", "equipment": "Machine", "pattern": "pull_h" },
+        { "exercise": "Lat Pulldown", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 5, "restSec": 150, "cue": "LONG WIDE LAT BAR, pronated, hands 1.5x shoulder width. Lean back 20 degrees and pull to the top of your chest." },
+        { "exercise": "Cable Lateral Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "One arm. SINGLE D-HANDLE on the lowest pulley, cable running behind you, free hand on the upright.", "muscle": "Shoulders", "equipment": "Cable", "pattern": "iso_shoulders" },
+        { "exercise": "Overhead Tricep Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "cue": "ROPE on the lowest pulley, facing away. Pause in the stretch at the bottom. Overhead today, at your sides on Thursday - that is deliberate." },
+        { "exercise": "Cable Curl", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "cue": "EZ / ANGLED BAR on the lowest pulley. Elbows pinned at your sides, never behind your torso." },
+        { "exercise": "Stair Climber", "sets": 1, "reps": 30, "weight": 0, "increment": 0, "restSec": 0, "cue": "30 minutes steady. Hands off the rails." }
+      ]
+    },
+    {
+      "name": "Lower A",
+      "notes": "One machine circuit, start to finish: no attachments and no backtracking. No cardio today - this is the hardest session of the week.",
+      "exercises": [
+        { "exercise": "Leg Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210, "cue": "Feet LOW. As deep as you can go without the lower back rounding. Last set stops one rep short - the heaviest leg work of the week." },
+        { "exercise": "Leg Curl", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 150, "cue": "Lying. Set up for the biggest stretch at the bottom, hips down on the pad." },
+        { "exercise": "Back Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Hold a plate or dumbbell at your chest. Round down, extend to straight, stop there. The only hip hinge in the program.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "hinge" },
+        { "exercise": "Leg Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "cue": "Seat tilted back, grip the handles. Squeeze at the top." },
+        { "exercise": "Hip Abduction", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "cue": "Lean forward, hold the rails.", "muscle": "Glutes", "equipment": "Machine", "pattern": "iso_glutes" },
+        { "exercise": "Calf Raise", "sets": 4, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 90, "cue": "Standing. 1-2 s pause at the bottom, 30 s stretch after the last set." },
+        { "exercise": "Machine Crunch", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "cue": "Round the spine down. Hips still.", "muscle": "Core", "equipment": "Machine", "pattern": "core" }
+      ]
+    },
+    {
+      "name": "Pull A",
+      "notes": "Row machine, then the pulldown and cable station, then three dumbbell exercises. Finish with 30 min on the stairmaster.",
+      "exercises": [
+        { "exercise": "Machine Row - Wide Grip", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 150, "cue": "WIDE grip, elbows flared - mid back today, lats on Monday. Same machine, different job.", "muscle": "Back", "equipment": "Machine", "pattern": "pull_h" },
+        { "exercise": "Lat Pulldown - Neutral Grip", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "CLOSE-GRIP NEUTRAL V-HANDLE. Lean back slightly, pull to the upper chest.", "muscle": "Back", "equipment": "Cable", "pattern": "pull_v" },
+        { "exercise": "Face Pull", "sets": 4, "reps": 20, "minReps": 15, "weight": 0, "increment": 5, "restSec": 90, "cue": "ROPE at face height. Pull to your forehead and rotate your hands back." },
+        { "exercise": "Straight-Arm Pulldown", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "SHORT STRAIGHT BAR on the high pulley. Arms long, live in the bottom half of the range." },
+        { "exercise": "Bicep Curl", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "cue": "Dumbbells, both arms, supinating up. Arms level with your torso and never behind it." },
+        { "exercise": "Hammer Curl", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "Neutral grip the whole way." },
+        { "exercise": "Dumbbell Shrug", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "Up and slightly IN toward your spine, not straight up.", "muscle": "Back", "equipment": "Dumbbell", "pattern": "iso_back" },
+        { "exercise": "Stair Climber", "sets": 1, "reps": 30, "weight": 0, "increment": 0, "restSec": 0, "cue": "30 minutes steady. Hands off the rails." }
+      ]
+    },
+    {
+      "name": "Push A",
+      "notes": "All the dumbbell work first, then one cable exercise, then the captain’s chair. Finish with 30 min on the stairmaster. No adjustable bench? Swap the first three for the machine chest press, the plate-loaded bench press and the machine shoulder press - the day still works.",
+      "exercises": [
+        { "exercise": "Incline Dumbbell Press", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 5, "restSec": 150, "cue": "30-45 degrees. Deep stretch at the bottom, drive up, 2-3 s down." },
+        { "exercise": "Dumbbell Bench Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Flat. Elbows about 45 degrees from your body." },
+        { "exercise": "Dumbbell Shoulder Press", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Seated, bench upright. Elbows down to at least 90 degrees." },
+        { "exercise": "Dumbbell Fly", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "BOTTOM HALF ONLY, every rep - never come up to where the tension dies.", "muscle": "Chest", "equipment": "Dumbbell", "pattern": "iso_chest" },
+        { "exercise": "Lateral Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "One arm, holding the rack and leaning away. Lead with the elbow." },
+        { "exercise": "Tricep Pushdown", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "cue": "SHORT STRAIGHT BAR on the high pulley. Elbows pinned and still - at your sides today, overhead on Monday." },
+        { "exercise": "Captain's Chair Leg Raise", "sets": 2, "reps": 15, "minReps": 10, "weight": 0, "increment": 0, "restSec": 90, "cue": "Let the lower back round as you curl the knees up.", "muscle": "Core", "equipment": "Bodyweight", "pattern": "core" },
+        { "exercise": "Stair Climber", "sets": 1, "reps": 30, "weight": 0, "increment": 0, "restSec": 0, "cue": "30 minutes steady. Hands off the rails." }
+      ]
+    },
+    {
+      "name": "Legs A",
+      "notes": "The dumbbell squat first, then the leg machines, then calf. Six exercises - the short day on purpose, because this is the fifth straight training day. Finish with 25 min incline walk.",
+      "exercises": [
+        { "exercise": "Dumbbell Squat", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Goblet style or one in each hand. Heels on a small plate to open up the depth.", "muscle": "Legs", "equipment": "Dumbbell", "pattern": "squat" },
+        { "exercise": "Leg Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 150, "cue": "Feet MID/HIGH today - more glute and hamstring than Tuesday." },
+        { "exercise": "Seated Leg Curl", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "cue": "Lean forward over the machine for the biggest stretch.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "iso_hams" },
+        { "exercise": "Leg Extension", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90, "cue": "2-3 s down on every rep." },
+        { "exercise": "Hip Adduction", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "cue": "Sit upright. Mind-muscle with the inner thigh.", "muscle": "Legs", "equipment": "Machine", "pattern": "iso_glutes" },
+        { "exercise": "Seated Calf Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90, "cue": "Bent knee for the soleus. 30 s stretch after the last set." },
+        { "exercise": "Incline Treadmill Walk", "sets": 1, "reps": 25, "weight": 0, "increment": 0, "restSec": 0, "cue": "25 minutes, steep and slow - easier on the knees than the stairmaster after legs." }
+      ]
+    }
+  ]
+}

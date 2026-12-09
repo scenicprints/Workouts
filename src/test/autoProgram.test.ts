@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { WorkoutsDB, seedIfEmpty, getSetting } from '../db'
+import { WorkoutsDB, seedIfEmpty, getSetting, setSetting } from '../db'
 import { importProgram, type ProgramFile } from '../lib/importProgram'
 import { loadMyProgram, pendingMyProgram, syncMyProgram } from '../lib/autoProgram'
 import { builtInPrograms, myProgram } from '../lib/programs'
@@ -30,7 +30,7 @@ function mineFile(overrides: Partial<ProgramFile> = {}, hash = 'h1'): BuiltInPro
     ],
     ...overrides,
   }
-  return { slug: 'my-block', program, mine: true, hash }
+  return { slug: 'my-block', program, mine: true, next: null, hash }
 }
 
 describe('programs shipped in docs/programs', () => {
@@ -38,12 +38,19 @@ describe('programs shipped in docs/programs', () => {
     const all = builtInPrograms()
     expect(all.length).toBeGreaterThanOrEqual(1)
     expect(all.map((p) => p.slug)).toContain('fat-loss-upper-lower-12wk')
+    expect(all.map((p) => p.slug)).toContain('cut-5day-block-a')
+    expect(all.map((p) => p.slug)).toContain('cut-5day-block-b')
   })
 
-  it('marks the fat-loss block as mine, so it loads on its own', () => {
+  it('resolves the one file marked mine, so it loads on its own', () => {
+    // Which program is mine changes whenever the active plan does, so assert the contract
+    // rather than the name: exactly one file claims it, and that is the one myProgram returns.
+    const claimed = builtInPrograms().filter((p) => p.mine)
+    expect(claimed).toHaveLength(1)
     const mine = myProgram()
-    expect(mine?.slug).toBe('fat-loss-upper-lower-12wk')
-    expect(mine?.program.name).toBe('Fat Loss Upper/Lower 12wk')
+    expect(mine?.slug).toBe(claimed[0].slug)
+    expect(mine?.program.name).toBeTruthy()
+    expect(mine?.program.mine).toBe(true)
   })
 
   it('gives each file a hash that changes with its contents', () => {
@@ -137,5 +144,30 @@ describe('pendingMyProgram and loadMyProgram', () => {
     expect(plans).toHaveLength(2)
     expect(plans.find((p) => p.active)!.name).toBe('My block')
     expect(plans.find((p) => p.name === 'Something else')!.active).toBe(false)
+  })
+})
+
+describe('my plan when the program runs in blocks', () => {
+  /** Derived from the shipped files rather than named, so renaming a block does not break this. */
+  const mine = myProgram()
+  const later = mine?.next
+
+  it('the plan marked mine is the first block of its chain', () => {
+    expect(mine).not.toBeNull()
+    expect(later, 'the shipped plan names the block that follows it').toBeTruthy()
+  })
+
+  it('stops asking me to reload block one once I am training a later block', async () => {
+    await database.plans.add({ name: 'Later block', weeks: 7, days: [], deloadEvery: 0, sourceSlug: later!, active: true, cursor: 0, createdAt: 0 })
+    // The file has changed since it was loaded, which is what would otherwise prompt the offer.
+    await setSetting('program.auto', { slug: mine!.slug, hash: 'stale', planId: 9999 }, database)
+    expect(await pendingMyProgram({ database })).toBeNull()
+    expect(await syncMyProgram({ unit: 'lb', database })).toMatchObject({ state: 'none' })
+  })
+
+  it('still asks when the active plan came from something unrelated', async () => {
+    await database.plans.add({ name: 'Someone else', weeks: 4, days: [], deloadEvery: 0, sourceSlug: 'not-a-block-of-mine', active: true, cursor: 0, createdAt: 0 })
+    await setSetting('program.auto', { slug: mine!.slug, hash: 'stale', planId: 9999 }, database)
+    expect(await pendingMyProgram({ database })).toMatchObject({ reason: 'active-plan' })
   })
 })

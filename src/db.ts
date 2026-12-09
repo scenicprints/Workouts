@@ -76,6 +76,11 @@ export interface RoutineItem {
   minReps?: number
   /** Items sharing a group id form a superset and alternate set by set. */
   group?: string
+  /**
+   * How to do this one: the attachment, the grip, the tempo. Written by whoever designed the
+   * routine, shown under the exercise name while you train. The app never writes to it.
+   */
+  cue?: string
 }
 
 export interface Routine {
@@ -103,6 +108,11 @@ export interface Plan {
   deloadEvery: number
   /** On deload weeks, also drop one set from every exercise. */
   deloadDropSet?: boolean
+  /**
+   * The program file this plan was built from, by slug. Set on import; how the app knows which
+   * block follows this one when the plan is finished.
+   */
+  sourceSlug?: string
   active: boolean
   /** Index of the next day to do, counting across weeks. You move it; the app never guesses. */
   cursor: number
@@ -126,6 +136,8 @@ export interface SessionEntry {
   sets: SetEntry[]
   /** Entries sharing a group id form a superset and alternate set by set. */
   group?: string
+  /** The routine's cue for this exercise, copied in when the session starts so it survives edits. */
+  cue?: string
   /** Why the target is what it is this session ("+5 lb", "held: recovery amber"). Set when the session starts. */
   note?: string
   /** Cardio done in place of sets (see lib/cardio.ts). Cardio entries have no sets. */

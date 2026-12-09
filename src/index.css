@@ -706,6 +706,16 @@ textarea:focus {
 .exercise__title a {
   color: var(--ink);
 }
+.exercise__cue {
+  display: block;
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ink);
+  white-space: pre-line;
+}
 .exercise--pending {
   display: flex;
   align-items: center;
