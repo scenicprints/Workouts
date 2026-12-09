@@ -15,16 +15,46 @@ beforeEach(async () => {
   await seedIfEmpty(database)
 })
 
-async function makeRoutine() {
+async function makeRoutine(cue?: string) {
   const squat = (await database.exercises.where('name').equals('Back Squat').first())!
   const id = await database.routines.add({
     name: 'A',
-    items: [{ exerciseId: squat.id!, sets: 3, reps: 5, restSec: 120, weight: 60, increment: 2.5 }],
+    items: [{ exerciseId: squat.id!, sets: 3, reps: 5, restSec: 120, weight: 60, increment: 2.5, cue }],
     createdAt: 0,
     updatedAt: 0,
   })
   return (await database.routines.get(id))!
 }
+
+describe('exercise cues', () => {
+  it('copies the routine cue onto the session entry, where the workout screen shows it', async () => {
+    const routine = await makeRoutine('Heels on a plate, as deep as you can.')
+    const id = await sessions.startRoutineSession(routine)
+    const s = (await database.sessions.get(id))!
+    expect(s.entries[0].cue).toBe('Heels on a plate, as deep as you can.')
+    // The app's own note about the target is separate, so a cue never overwrites it.
+    expect(s.entries[0].note).toBeTruthy()
+  })
+
+  it('leaves it unset when the routine has none', async () => {
+    const id = await sessions.startRoutineSession(await makeRoutine())
+    expect((await database.sessions.get(id))!.entries[0].cue).toBeUndefined()
+  })
+
+  it('carries a cue onto a cardio entry too', async () => {
+    const bike = (await database.exercises.where('name').equals('Stationary Bike').first())!
+    const rid = await database.routines.add({
+      name: 'C',
+      items: [{ exerciseId: bike.id!, sets: 1, reps: 30, restSec: 0, weight: 0, increment: 0, cue: 'Zone 2, keep it conversational.' }],
+      createdAt: 0,
+      updatedAt: 0,
+    })
+    const id = await sessions.startRoutineSession((await database.routines.get(rid))!)
+    const s = (await database.sessions.get(id))!
+    expect(s.entries[0].cardio).toBeDefined()
+    expect(s.entries[0].cue).toBe('Zone 2, keep it conversational.')
+  })
+})
 
 describe('seed and backup', () => {
   it('seeds the library once and tags patterns', async () => {

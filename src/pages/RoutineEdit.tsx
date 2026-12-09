@@ -163,6 +163,10 @@ function RoutineEditor({ initial }: { initial: Routine }) {
               <NumberField label={`Step (${unit})`} value={item.increment} onChange={(increment) => patchItem(i, { increment })} step={unit === 'kg' ? 1.25 : 2.5} compact />
             </div>
             )}
+            <label className="field" style={{ marginTop: 8 }}>
+              <span>Cue (optional)</span>
+              <textarea value={item.cue ?? ''} onChange={(e) => patchItem(i, { cue: e.target.value.trim() ? e.target.value : undefined })} rows={2} placeholder="Attachment, grip, tempo — shown under the name while you train." />
+            </label>
           </div>
         )
       })}

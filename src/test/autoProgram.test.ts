@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { WorkoutsDB, seedIfEmpty, getSetting } from '../db'
+import { WorkoutsDB, seedIfEmpty, getSetting, setSetting } from '../db'
 import { importProgram, type ProgramFile } from '../lib/importProgram'
 import { loadMyProgram, pendingMyProgram, syncMyProgram } from '../lib/autoProgram'
 import { builtInPrograms, myProgram } from '../lib/programs'
@@ -30,7 +30,7 @@ function mineFile(overrides: Partial<ProgramFile> = {}, hash = 'h1'): BuiltInPro
     ],
     ...overrides,
   }
-  return { slug: 'my-block', program, mine: true, hash }
+  return { slug: 'my-block', program, mine: true, next: null, hash }
 }
 
 describe('programs shipped in docs/programs', () => {
@@ -144,5 +144,30 @@ describe('pendingMyProgram and loadMyProgram', () => {
     expect(plans).toHaveLength(2)
     expect(plans.find((p) => p.active)!.name).toBe('My block')
     expect(plans.find((p) => p.name === 'Something else')!.active).toBe(false)
+  })
+})
+
+describe('my plan when the program runs in blocks', () => {
+  /** Derived from the shipped files rather than named, so renaming a block does not break this. */
+  const mine = myProgram()
+  const later = mine?.next
+
+  it('the plan marked mine is the first block of its chain', () => {
+    expect(mine).not.toBeNull()
+    expect(later, 'the shipped plan names the block that follows it').toBeTruthy()
+  })
+
+  it('stops asking me to reload block one once I am training a later block', async () => {
+    await database.plans.add({ name: 'Later block', weeks: 7, days: [], deloadEvery: 0, sourceSlug: later!, active: true, cursor: 0, createdAt: 0 })
+    // The file has changed since it was loaded, which is what would otherwise prompt the offer.
+    await setSetting('program.auto', { slug: mine!.slug, hash: 'stale', planId: 9999 }, database)
+    expect(await pendingMyProgram({ database })).toBeNull()
+    expect(await syncMyProgram({ unit: 'lb', database })).toMatchObject({ state: 'none' })
+  })
+
+  it('still asks when the active plan came from something unrelated', async () => {
+    await database.plans.add({ name: 'Someone else', weeks: 4, days: [], deloadEvery: 0, sourceSlug: 'not-a-block-of-mine', active: true, cursor: 0, createdAt: 0 })
+    await setSetting('program.auto', { slug: mine!.slug, hash: 'stale', planId: 9999 }, database)
+    expect(await pendingMyProgram({ database })).toMatchObject({ reason: 'active-plan' })
   })
 })

@@ -107,7 +107,7 @@ export async function startRoutineSession(routine: Routine, options: StartOption
     const [previous, ...older] = recentEntriesFor(history, item.exerciseId, routine.id, 5)
     // Cardio has no progression: the routine's reps are its minutes, and last time's machine settings carry over.
     const cardioExercise = exercises.get(item.exerciseId)
-    if (isCardio(cardioExercise)) return newCardioEntry(cardioExercise!, item.reps, previous, unit)
+    if (isCardio(cardioExercise)) return { ...newCardioEntry(cardioExercise!, item.reps, previous, unit), cue: item.cue }
     const firstReps = hasRepRange(item) ? (item.minReps as number) : item.reps
     const suggestedWeight = !previous && item.weight <= 0 ? suggestStartingWeight(finished, item.exerciseId, firstReps, unit) : undefined
     const exercise = exercises.get(item.exerciseId)
@@ -133,6 +133,7 @@ export async function startRoutineSession(routine: Routine, options: StartOption
       restSec: item.restSec,
       increment: step.step,
       group: item.group,
+      cue: item.cue,
       note: describeTarget(target, unit, readiness),
       sets: blankSets(sets, target.weight, target.reps),
     }

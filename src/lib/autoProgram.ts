@@ -1,6 +1,6 @@
 import { db, getSetting, setSetting, type WorkoutsDB } from '../db'
 import { importProgram, removePlanIfUntrained } from './importProgram'
-import { myProgram, type BuiltInProgram } from './programs'
+import { blocksAfter, myProgram, type BuiltInProgram } from './programs'
 
 /**
  * Keeps the plan marked `"mine": true` in `docs/programs` loaded on the phone, so a program
@@ -49,6 +49,8 @@ async function decide(mine: BuiltInProgram, database: WorkoutsDB): Promise<Decis
   }
 
   const active = plans.find((p) => p.active)
+  // Training a later block of the same program is not "a different plan": leave it alone.
+  if (active?.sourceSlug && blocksAfter(mine.slug).includes(active.sourceSlug)) return { act: 'none' }
   if (active && !(previous && active.id === previous.id)) return { act: 'ask', reason: 'active-plan' }
   if (previous && (await planTrained(previous.id!, database))) return { act: 'ask', reason: 'trained' }
   return { act: 'import', previousPlanId: previous?.id }
@@ -72,7 +74,7 @@ export async function syncMyProgram(options: AutoOptions): Promise<AutoStatus> {
   if (decision.act === 'loaded') return { state: 'loaded', program: mine, planId: decision.planId }
   if (decision.act === 'ask') return { state: 'ask', program: mine, reason: decision.reason }
 
-  const result = await importProgram(mine.program, { unit: options.unit, database })
+  const result = await importProgram(mine.program, { unit: options.unit, database, slug: mine.slug })
   const replaced = decision.previousPlanId !== undefined ? await removePlanIfUntrained(decision.previousPlanId, database) : false
   await setSetting(KEY, { slug: mine.slug, hash: mine.hash, planId: result.planId } satisfies AutoState, database)
   return { state: 'imported', program: mine, planId: result.planId, replaced }
@@ -97,7 +99,7 @@ export async function loadMyProgram(options: AutoOptions): Promise<AutoStatus> {
   if (!mine) return { state: 'none' }
   const state = await getSetting<AutoState | null>(KEY, null, database)
   const previousId = state && state.slug === mine.slug ? state.planId : undefined
-  const result = await importProgram(mine.program, { unit: options.unit, database })
+  const result = await importProgram(mine.program, { unit: options.unit, database, slug: mine.slug })
   const replaced = previousId !== undefined ? await removePlanIfUntrained(previousId, database) : false
   await setSetting(KEY, { slug: mine.slug, hash: mine.hash, planId: result.planId } satisfies AutoState, database)
   return { state: 'imported', program: mine, planId: result.planId, replaced }

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "build:native": "node scripts/build-native.mjs",
-    "icons": "node scripts/make-icons.mjs && node scripts/make-icons.mjs --android"
+    "icons": "node scripts/make-icons.mjs && node scripts/make-icons.mjs --android",
+    "docs": "node scripts/program-prompt.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

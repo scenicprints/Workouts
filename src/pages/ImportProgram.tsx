@@ -43,7 +43,7 @@ export function ImportProgram() {
   const [clearOld, setClearOld] = useState(true)
   const [removed, setRemoved] = useState<string[]>([])
 
-  async function load(program: ProgramFile) {
+  async function load(program: ProgramFile, slug?: string) {
     const note = clearOld ? ' Plans and their routines you have not trained on are removed.' : ''
     if (!confirm(`Load "${program.name}" as your active plan?${note}`)) return
     setErrors([])
@@ -51,7 +51,7 @@ export function ImportProgram() {
     setRemoved([])
     setBusy(true)
     try {
-      const r = await importProgram(program, { unit })
+      const r = await importProgram(program, { unit, slug })
       if (clearOld) {
         const gone = await removeUntrainedPlans(r.planId)
         setRemoved([...gone.plans.map((n) => `plan "${n}"`), ...gone.routines])
@@ -118,7 +118,7 @@ export function ImportProgram() {
                 </span>
                 <span className="list__meta">{summary(b.program)}</span>
               </span>
-              <button type="button" className="btn btn--primary btn--sm" onClick={() => load(b.program)} disabled={busy}>
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => load(b.program, b.slug)} disabled={busy}>
                 Load
               </button>
             </li>

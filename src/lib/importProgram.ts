@@ -10,6 +10,12 @@ export interface ProgramFile {
   notes?: string
   /** `true` marks this file as my own plan: the app loads it by itself instead of waiting for a tap. */
   mine?: boolean
+  /**
+   * The slug of the program that follows this one, for a block that is one phase of something
+   * longer: `"next": "cut-5day-block-b"`. When this plan is finished the app offers that block
+   * instead of leaving you with nothing active. The target must be a file in `docs/programs`.
+   */
+  next?: string
   weeks: number
   /** Every Nth week is a deload at 90%. 0 or omitted = none. */
   deloadEvery?: number
@@ -35,6 +41,8 @@ export interface ProgramFile {
       restSec?: number
       /** Exercises sharing a superset label alternate set by set. */
       superset?: string
+      /** How to do it: attachment, grip, tempo. Shown under the exercise name while you train. */
+      cue?: string
       muscle?: string
       equipment?: string
       pattern?: Pattern
@@ -59,6 +67,7 @@ export function validateProgram(input: unknown): { ok: true; program: ProgramFil
   if (!Array.isArray(p.days) || p.days.length === 0 || p.days.length > 7) errors.push('"days" must list 1 to 7 days.')
   if (!Array.isArray(p.routines) || p.routines.length === 0) errors.push('"routines" must list at least one routine.')
   if (p.mine !== undefined && typeof p.mine !== 'boolean') errors.push('"mine" must be true or false if given.')
+  if (p.next !== undefined && (typeof p.next !== 'string' || !p.next.trim())) errors.push('"next" must be the slug of another program file if given.')
   if (errors.length) return { ok: false, errors }
   const names = new Set(p.routines!.map((r) => r.name))
   p.days!.forEach((d, i) => {
@@ -75,13 +84,14 @@ export function validateProgram(input: unknown): { ok: true; program: ProgramFil
         if (!Number.isInteger(e.sets) || e.sets < 1) errors.push(`Routine "${r.name}", ${e.exercise}: "sets" must be a whole number ≥ 1.`)
         if (!Number.isInteger(e.reps) || e.reps < 1) errors.push(`Routine "${r.name}", ${e.exercise}: "reps" must be a whole number ≥ 1.`)
         if (e.minReps !== undefined && (!Number.isInteger(e.minReps) || e.minReps < 1 || e.minReps >= e.reps)) errors.push(`Routine "${r.name}", ${e.exercise}: "minReps" must be a whole number from 1 up to one below "reps".`)
+        if (e.cue !== undefined && typeof e.cue !== 'string') errors.push(`Routine "${r.name}", ${e.exercise}: "cue" must be text if given.`)
       })
   })
   return errors.length ? { ok: false, errors } : { ok: true, program: p as ProgramFile }
 }
 
 /** Create the routines and plan. Makes the plan active. */
-export async function importProgram(program: ProgramFile, options: { unit: 'kg' | 'lb'; database?: WorkoutsDB } = { unit: 'lb' }): Promise<ImportResult> {
+export async function importProgram(program: ProgramFile, options: { unit: 'kg' | 'lb'; database?: WorkoutsDB; slug?: string } = { unit: 'lb' }): Promise<ImportResult> {
   const database = options.database ?? db
   const warnings: string[] = []
   const createdExercises: string[] = []
@@ -120,7 +130,7 @@ export async function importProgram(program: ProgramFile, options: { unit: 'kg' 
         group = groups.get(e.superset) ?? newGroupId()
         groups.set(e.superset, group)
       }
-      items.push({ exerciseId: ex.id!, sets: e.sets, reps: e.reps, minReps: e.minReps, restSec: e.restSec ?? 90, weight: convert(e.weight, 0), increment: convert(e.increment, ex.bodyweight ? 0 : defaultIncrement), group })
+      items.push({ exerciseId: ex.id!, sets: e.sets, reps: e.reps, minReps: e.minReps, restSec: e.restSec ?? 90, weight: convert(e.weight, 0), increment: convert(e.increment, ex.bodyweight ? 0 : defaultIncrement), group, cue: e.cue?.trim() || undefined })
     }
     for (const [label, g] of groups) {
       if (items.filter((i) => i.group === g).length < 2) {
@@ -138,7 +148,7 @@ export async function importProgram(program: ProgramFile, options: { unit: 'kg' 
     .map((d, i) => ({ label: d.label || `Day ${i + 1}`, routineId: routineIds.get(d.routine as string) ?? null }))
   const others = await database.plans.filter((p) => p.active).toArray()
   for (const o of others) await database.plans.update(o.id!, { active: false })
-  const planId = (await database.plans.add({ name: program.name, notes: program.notes, weeks: program.weeks, days, deloadEvery: program.deloadEvery ?? 0, deloadDropSet: !!program.deloadDropSet, active: true, cursor: 0, createdAt: now })) as number
+  const planId = (await database.plans.add({ name: program.name, notes: program.notes, weeks: program.weeks, days, deloadEvery: program.deloadEvery ?? 0, deloadDropSet: !!program.deloadDropSet, sourceSlug: options.slug, active: true, cursor: 0, createdAt: now })) as number
   return { planId, routineIds: ids, createdExercises, warnings }
 }
 

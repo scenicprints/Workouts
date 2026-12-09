@@ -48,6 +48,42 @@ describe('validateProgram', () => {
   it('takes any label, or none', () => {
     expect(validateProgram({ ...program, days: [{ label: 'Heavy day', routine: 'A' }, { routine: 'A' }] }).ok).toBe(true)
   })
+  it('rejects a cue that is not text', () => {
+    const v = validateProgram({ ...program, routines: [{ name: 'A', exercises: [{ exercise: 'Bench Press', sets: 3, reps: 8, cue: 7 }] }] })
+    expect(v.ok).toBe(false)
+    if (!v.ok) expect(v.errors.join(' ')).toMatch(/"cue" must be text/)
+  })
+  it('rejects a "next" that is not a slug', () => {
+    expect(validateProgram({ ...program, next: '' }).ok).toBe(false)
+    expect(validateProgram({ ...program, next: 7 }).ok).toBe(false)
+    expect(validateProgram({ ...program, next: 'block-b' }).ok).toBe(true)
+  })
+})
+
+describe('exercise cues', () => {
+  const cued: ProgramFile = {
+    name: 'Cued',
+    weeks: 1,
+    days: [{ routine: 'A' }],
+    routines: [
+      {
+        name: 'A',
+        exercises: [
+          { exercise: 'Lat Pulldown', sets: 3, reps: 10, weight: 100, cue: '  Long wide bar, pronated, lean back 20 degrees.  ' },
+          { exercise: 'Cable Curl', sets: 3, reps: 12, weight: 40, cue: '   ' },
+          { exercise: 'Face Pull', sets: 3, reps: 15, weight: 30 },
+        ],
+      },
+    ],
+  }
+
+  it('keeps the cue on the item, trimmed, and drops an empty one', async () => {
+    const r = await importProgram(cued, { unit: 'lb', database })
+    const routine = (await database.routines.get(r.routineIds[0]))!
+    expect(routine.items[0].cue).toBe('Long wide bar, pronated, lean back 20 degrees.')
+    expect(routine.items[1].cue).toBeUndefined()
+    expect(routine.items[2].cue).toBeUndefined()
+  })
 })
 
 describe('importProgram', () => {

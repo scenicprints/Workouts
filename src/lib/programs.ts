@@ -12,6 +12,8 @@ export interface BuiltInProgram {
   program: ProgramFile
   /** `"mine": true` in the file: the plan the app loads by itself, no tap needed. */
   mine: boolean
+  /** The slug named by `"next"`, when it points at a file that is really there. */
+  next: string | null
   /** Changes whenever the file's contents change, so an edited plan is noticed and re-imported. */
   hash: string
 }
@@ -51,7 +53,16 @@ function read(): { ok: BuiltInProgram[]; broken: BrokenProgram[] } {
       broken.push({ slug, errors: v.errors })
       continue
     }
-    ok.push({ slug, program: v.program, mine: v.program.mine === true, hash: fingerprint(raw) })
+    ok.push({ slug, program: v.program, mine: v.program.mine === true, next: null, hash: fingerprint(raw) })
+  }
+  // "next" is resolved only now, because a file cannot see its neighbours while it is being read.
+  const have = new Set(ok.map((p) => p.slug))
+  for (const p of ok) {
+    const wanted = p.program.next?.trim()
+    if (!wanted) continue
+    if (wanted === p.slug) broken.push({ slug: p.slug, errors: ['"next" points at itself.'] })
+    else if (!have.has(wanted)) broken.push({ slug: p.slug, errors: [`"next" points at "${wanted}", which is not a file in docs/programs.`] })
+    else p.next = wanted
   }
   cache = { ok, broken }
   return cache
@@ -69,4 +80,27 @@ export function brokenPrograms(): BrokenProgram[] {
 /** The one marked `"mine": true`, if any. Several is a mistake in the files; the first wins. */
 export function myProgram(): BuiltInProgram | null {
   return read().ok.find((p) => p.mine) ?? null
+}
+
+export function programBySlug(slug: string | undefined): BuiltInProgram | null {
+  return slug ? (read().ok.find((p) => p.slug === slug) ?? null) : null
+}
+
+/** The block that follows this one, when the file names one that exists. */
+export function nextBlockOf(slug: string | undefined): BuiltInProgram | null {
+  return programBySlug(programBySlug(slug)?.next ?? undefined)
+}
+
+/**
+ * Every block after this one, in order, by following `next`. A file that points back into the
+ * chain would loop forever, so each slug is visited once.
+ */
+export function blocksAfter(slug: string): string[] {
+  const out: string[] = []
+  const seen = new Set([slug])
+  for (let at = programBySlug(slug)?.next; at && !seen.has(at); at = programBySlug(at)?.next) {
+    seen.add(at)
+    out.push(at)
+  }
+  return out
 }
