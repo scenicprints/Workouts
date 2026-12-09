@@ -1,0 +1,85 @@
+{
+  "name": "Five-Day Cut - Block B (weeks 7-13)",
+  "notes": "Weeks 7-13, the second half of the 13-week cut. Same five-day shape as Block A - Upper, Lower, Pull, Push, Legs, Monday to Friday, weekend completely off - but every exercise changes its grip, angle, attachment, side or tempo. With no barbell and no Smith machine that is where variation has to come from, and a changed stimulus is the point, not a changed implement. Weights carry over from Block A wherever the exercise is the same. Week 7 is an intro week you run yourself: two sets per exercise, nothing to failure, while you learn the new setups. Weeks 8-12 are full. Week 13 the app deloads for you - weights drop 10% and every exercise loses a set - and then you start again at Block A. Same nutrition as Block A: about 20% under maintenance, 0.8-1.2 g protein per lb, 8-10k steps daily, 0.5-1% of bodyweight a week.",
+  "weeks": 7,
+  "deloadEvery": 7,
+  "deloadDropSet": true,
+  "unit": "lb",
+  "days": [
+    { "label": "Mon", "routine": "Upper B" },
+    { "label": "Tue", "routine": "Lower B" },
+    { "label": "Wed", "routine": "Pull B" },
+    { "label": "Thu", "routine": "Push B" },
+    { "label": "Fri", "routine": "Legs B" }
+  ],
+  "routines": [
+    {
+      "name": "Upper B",
+      "notes": "Machines first, then the pulldown and cable station. No dumbbells at all today. Chest press machine with the seat set so the handles line up with mid-chest; last set stops one rep short. Shoulder press with a CLOSE / NEUTRAL grip. Machine row with a WIDE grip, elbows out - mid back this block, lats on Wednesday. Triceps press machine, elbows at your sides. Pulldown with the SHORT STRAIGHT BAR, UNDERHAND at shoulder width, pull to the bottom of your chest. Cable curl on that SAME STRAIGHT BAR, lowest pulley - it sits here so you only change the attachment once. High-cable lateral raise cross-body with a SINGLE D-HANDLE above shoulder height. Finish with 30 min on the stairmaster.",
+      "exercises": [
+        { "exercise": "Machine Chest Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210 },
+        { "exercise": "Machine Shoulder Press", "sets": 2, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150 },
+        { "exercise": "Machine Row - Wide Grip", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "muscle": "Back", "equipment": "Machine", "pattern": "pull_h" },
+        { "exercise": "Machine Tricep Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "muscle": "Arms", "equipment": "Machine", "pattern": "iso_triceps" },
+        { "exercise": "Lat Pulldown - Underhand", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 5, "restSec": 150, "muscle": "Back", "equipment": "Cable", "pattern": "pull_v" },
+        { "exercise": "Cable Curl", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90 },
+        { "exercise": "Cable Lateral Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Shoulders", "equipment": "Cable", "pattern": "iso_shoulders" },
+        { "exercise": "Stair Climber", "sets": 1, "reps": 30, "weight": 0, "increment": 0, "restSec": 0 }
+      ]
+    },
+    {
+      "name": "Lower B",
+      "notes": "Machine circuit, then one cable exercise. Leg press feet HIGH - more glute and hamstring than Block A; last set stops one rep short. Seated leg curl with your torso forward over the pad. Back extension ONE LEG at a time, bodyweight only to start. Leg extension ONE LEG at a time, 3 s down, weaker side first - log the weight per leg. Glute kickback, squeeze at the top, slow return. Calf press on the leg press with the balls of your feet on the edge of the platform, 30 s stretch after the last set. Cable crunch kneeling with the ROPE on the high pulley, round the spine down, hips still. No cardio today - this is the hardest session of the week.",
+      "exercises": [
+        { "exercise": "Leg Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210 },
+        { "exercise": "Seated Leg Curl", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 150, "muscle": "Hamstrings", "equipment": "Machine", "pattern": "iso_hams" },
+        { "exercise": "Back Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "muscle": "Hamstrings", "equipment": "Machine", "pattern": "hinge" },
+        { "exercise": "Single-Leg Leg Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Legs", "equipment": "Machine", "pattern": "iso_quads" },
+        { "exercise": "Machine Glute Kickback", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "muscle": "Glutes", "equipment": "Machine", "pattern": "iso_glutes" },
+        { "exercise": "Leg Press Calf Press", "sets": 4, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 90, "muscle": "Calves", "equipment": "Machine", "pattern": "iso_calves" },
+        { "exercise": "Cable Crunch", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90 }
+      ]
+    },
+    {
+      "name": "Pull B",
+      "notes": "Row machine, then the pulldown and cable station, then one dumbbell exercise. Machine row CLOSE NEUTRAL grip, elbows tight - lats today, mid back on Monday. Pulldown with the LONG WIDE LAT BAR, pronated, lean back 20-30 degrees. Cable rear delt fly BOTH ARMS with TWO SINGLE D-HANDLES at shoulder height, cables crossed: left handle in your right hand and right in your left, sweep apart, 1-2 s squeeze. Straight-arm pullover KNEELING with the SHORT STRAIGHT BAR on the high pulley - kneel further back than you would stand, the lower torso angle lengthens the stretch. Hammer curl with the ROPE on the lowest pulley, pull the ends slightly apart at the top. Cable shrug with the EZ / ANGLED BAR, lowest pulley: up and slightly IN toward your spine, 1 s hold. Concentration curl with your elbow braced on your inner thigh, slowest negative of the session. Finish with 30 min on the stairmaster.",
+      "exercises": [
+        { "exercise": "Machine Row - Close Grip", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 150, "muscle": "Back", "equipment": "Machine", "pattern": "pull_h" },
+        { "exercise": "Lat Pulldown", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150 },
+        { "exercise": "Cable Rear Delt Fly", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Shoulders", "equipment": "Cable", "pattern": "iso_shoulders" },
+        { "exercise": "Straight-Arm Pulldown", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90 },
+        { "exercise": "Cable Hammer Curl", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Arms", "equipment": "Cable", "pattern": "iso_biceps" },
+        { "exercise": "Cable Shrug", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Back", "equipment": "Cable", "pattern": "iso_back" },
+        { "exercise": "Concentration Curl", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Arms", "equipment": "Dumbbell", "pattern": "iso_biceps" },
+        { "exercise": "Stair Climber", "sets": 1, "reps": 30, "weight": 0, "increment": 0, "restSec": 0 }
+      ]
+    },
+    {
+      "name": "Push B",
+      "notes": "Dumbbells, then the machines, then the cable station, then the rotary torso. Flat dumbbell press, deep stretch, elbows about 45 degrees. Shoulder press STANDING - brace your abs, do not lean back. Plate-loaded bench press machine for volume today, safe to fail on. Pec fly machine: squeeze the middle of your chest, slow return into the stretch. Cable lateral raise LEANING AWAY with a SINGLE D-HANDLE on the lowest pulley, free hand on the upright. Overhead triceps with the ROPE, lowest pulley, facing away, elbows high and tight - overhead today, arms at your side on Monday, and that is deliberate. Rotary torso slow both directions, obliques not momentum. Finish with 30 min on the stairmaster.",
+      "exercises": [
+        { "exercise": "Dumbbell Bench Press", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 5, "restSec": 150 },
+        { "exercise": "Dumbbell Shoulder Press", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150 },
+        { "exercise": "Plate-Loaded Bench Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 150, "muscle": "Chest", "equipment": "Machine", "pattern": "push_h" },
+        { "exercise": "Pec Deck", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90 },
+        { "exercise": "Cable Lateral Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90, "muscle": "Shoulders", "equipment": "Cable", "pattern": "iso_shoulders" },
+        { "exercise": "Overhead Tricep Extension", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 5, "restSec": 90 },
+        { "exercise": "Rotary Torso", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90, "muscle": "Core", "equipment": "Machine", "pattern": "core" },
+        { "exercise": "Stair Climber", "sets": 1, "reps": 30, "weight": 0, "increment": 0, "restSec": 0 }
+      ]
+    },
+    {
+      "name": "Legs B",
+      "notes": "The dumbbell squat first, then the leg machines, then calf. Six exercises - the short day, fifth straight training day. Dumbbell squat with a BIGGER heel elevation than Block A; let the knees travel forward, as deep as you can. Leg press feet LOW to bias the quads. Lying leg curl, hips flat on the pad. Leg extension with a FOUR SECOND negative on every rep - the weight will be lighter than you expect, and that is correct. Hip adduction with your torso HINGED FORWARD over the pads: it changes the hip angle and stretches further than sitting upright. Standing calf with knees nearly locked for the gastroc, 30 s stretch after the last set. Finish with 25 min incline walk - easier on the knees than the stairmaster after legs.",
+      "exercises": [
+        { "exercise": "Dumbbell Squat", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "muscle": "Legs", "equipment": "Dumbbell", "pattern": "squat" },
+        { "exercise": "Leg Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 150 },
+        { "exercise": "Leg Curl", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90 },
+        { "exercise": "Leg Extension", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90 },
+        { "exercise": "Hip Adduction", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "muscle": "Legs", "equipment": "Machine", "pattern": "iso_glutes" },
+        { "exercise": "Calf Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90 },
+        { "exercise": "Incline Treadmill Walk", "sets": 1, "reps": 25, "weight": 0, "increment": 0, "restSec": 0 }
+      ]
+    }
+  ]
+}

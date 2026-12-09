@@ -38,12 +38,19 @@ describe('programs shipped in docs/programs', () => {
     const all = builtInPrograms()
     expect(all.length).toBeGreaterThanOrEqual(1)
     expect(all.map((p) => p.slug)).toContain('fat-loss-upper-lower-12wk')
+    expect(all.map((p) => p.slug)).toContain('cut-5day-block-a')
+    expect(all.map((p) => p.slug)).toContain('cut-5day-block-b')
   })
 
-  it('marks the fat-loss block as mine, so it loads on its own', () => {
+  it('resolves the one file marked mine, so it loads on its own', () => {
+    // Which program is mine changes whenever the active plan does, so assert the contract
+    // rather than the name: exactly one file claims it, and that is the one myProgram returns.
+    const claimed = builtInPrograms().filter((p) => p.mine)
+    expect(claimed).toHaveLength(1)
     const mine = myProgram()
-    expect(mine?.slug).toBe('fat-loss-upper-lower-12wk')
-    expect(mine?.program.name).toBe('Fat Loss Upper/Lower 12wk')
+    expect(mine?.slug).toBe(claimed[0].slug)
+    expect(mine?.program.name).toBeTruthy()
+    expect(mine?.program.mine).toBe(true)
   })
 
   it('gives each file a hash that changes with its contents', () => {
