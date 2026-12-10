@@ -53,6 +53,14 @@ describe('validateProgram', () => {
     expect(v.ok).toBe(false)
     if (!v.ok) expect(v.errors.join(' ')).toMatch(/"cue" must be text/)
   })
+  it('rejects a back-off that would empty the last set', () => {
+    const withBackOff = (backOffReps: unknown) => validateProgram({ ...program, routines: [{ name: 'A', exercises: [{ exercise: 'Leg Press', sets: 3, reps: 6, backOffReps }] }] })
+    expect(withBackOff(1).ok).toBe(true)
+    expect(withBackOff(5).ok).toBe(true)
+    expect(withBackOff(6).ok).toBe(false) // nothing left to do
+    expect(withBackOff(0).ok).toBe(false)
+    expect(withBackOff(1.5).ok).toBe(false)
+  })
   it('rejects a "next" that is not a slug', () => {
     expect(validateProgram({ ...program, next: '' }).ok).toBe(false)
     expect(validateProgram({ ...program, next: 7 }).ok).toBe(false)
@@ -76,6 +84,16 @@ describe('exercise cues', () => {
       },
     ],
   }
+
+  it('carries the back-off onto the item', async () => {
+    const r = await importProgram({ ...program, routines: [{ name: 'A', exercises: [
+      { exercise: 'Leg Press', sets: 3, reps: 8, minReps: 6, backOffReps: 1, weight: 100 },
+      { exercise: 'Leg Extension', sets: 3, reps: 12, weight: 50 },
+    ] }], days: [{ routine: 'A' }] }, { unit: 'lb', database })
+    const items = (await database.routines.get(r.routineIds[0]))!.items
+    expect(items[0].backOffReps).toBe(1)
+    expect(items[1].backOffReps).toBeUndefined()
+  })
 
   it('keeps the cue on the item, trimmed, and drops an empty one', async () => {
     const r = await importProgram(cued, { unit: 'lb', database })

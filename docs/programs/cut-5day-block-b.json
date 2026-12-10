@@ -17,7 +17,7 @@
       "name": "Upper B",
       "notes": "Machines first, then the pulldown and cable station. No dumbbells at all today. Finish with 30 min on the stairmaster.",
       "exercises": [
-        { "exercise": "Machine Chest Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210, "cue": "Seat set so the handles line up with mid-chest. Last set stops one rep short." },
+        { "exercise": "Machine Chest Press", "sets": 3, "reps": 8, "minReps": 6, "backOffReps": 1, "weight": 0, "increment": 10, "restSec": 210, "cue": "Seat set so the handles line up with mid-chest. The last set is one rep shorter on purpose, and none of the three go to failure." },
         { "exercise": "Machine Shoulder Press", "sets": 2, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "cue": "CLOSE / NEUTRAL grip." },
         { "exercise": "Machine Row - Wide Grip", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "cue": "WIDE grip, elbows out - mid back this block, lats on Wednesday.", "muscle": "Back", "equipment": "Machine", "pattern": "pull_h" },
         { "exercise": "Machine Tricep Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "cue": "Elbows at your sides and still.", "muscle": "Arms", "equipment": "Machine", "pattern": "iso_triceps" },
@@ -31,9 +31,9 @@
       "name": "Lower B",
       "notes": "Machine circuit, then one cable exercise. No cardio today - this is the hardest session of the week.",
       "exercises": [
-        { "exercise": "Leg Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210, "cue": "Feet HIGH - more glute and hamstring than Block A. Last set stops one rep short." },
+        { "exercise": "Leg Press", "sets": 3, "reps": 8, "minReps": 6, "backOffReps": 1, "weight": 0, "increment": 10, "restSec": 210, "cue": "Feet HIGH - more glute and hamstring than Block A. The last set is one rep shorter on purpose, and none of the three go to failure." },
         { "exercise": "Seated Leg Curl", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 150, "cue": "Torso forward over the pad.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "iso_hams" },
-        { "exercise": "Back Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "ONE LEG at a time, bodyweight only to start.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "hinge" },
+        { "exercise": "Back Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Same machine as Block A, slower: 3 s back to the start and a 1 s hold at full extension. Still stop at straight.", "muscle": "Back", "equipment": "Machine", "pattern": "iso_back" },
         { "exercise": "Single-Leg Leg Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "cue": "One leg at a time, 3 s down. Weaker side first, and log the weight per leg.", "muscle": "Legs", "equipment": "Machine", "pattern": "iso_quads" },
         { "exercise": "Machine Glute Kickback", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "cue": "Squeeze at the top, slow return.", "muscle": "Glutes", "equipment": "Machine", "pattern": "iso_glutes" },
         { "exercise": "Leg Press Calf Press", "sets": 4, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 90, "cue": "Balls of your feet on the edge of the platform. 30 s stretch after the last set.", "muscle": "Calves", "equipment": "Machine", "pattern": "iso_calves" },
@@ -74,10 +74,10 @@
       "exercises": [
         { "exercise": "Dumbbell Squat", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "A BIGGER heel elevation than Block A. Let the knees travel forward, as deep as you can.", "muscle": "Legs", "equipment": "Dumbbell", "pattern": "squat" },
         { "exercise": "Leg Press", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 150, "cue": "Feet LOW to bias the quads." },
-        { "exercise": "Leg Curl", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "cue": "Lying, hips flat on the pad." },
+        { "exercise": "Lying Leg Curl", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "cue": "Hips flat on the pad.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "iso_hams" },
         { "exercise": "Leg Extension", "sets": 2, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90, "cue": "A FOUR SECOND negative on every rep. The weight will be lighter than you expect, and that is correct." },
         { "exercise": "Hip Adduction", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "cue": "Torso HINGED FORWARD over the pads - it changes the hip angle and stretches further than sitting upright.", "muscle": "Legs", "equipment": "Machine", "pattern": "iso_glutes" },
-        { "exercise": "Calf Raise", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90, "cue": "Standing, knees nearly locked for the gastroc. 30 s stretch after the last set." },
+        { "exercise": "Calf Extension", "sets": 4, "reps": 15, "minReps": 12, "weight": 0, "increment": 10, "restSec": 90, "cue": "The angled seat, legs out near straight for the gastrocnemius. 30 s stretch after the last set.", "muscle": "Calves", "equipment": "Machine", "pattern": "iso_calves" },
         { "exercise": "Incline Treadmill Walk", "sets": 1, "reps": 25, "weight": 0, "increment": 0, "restSec": 0, "cue": "25 minutes, steep and slow - easier on the knees than the stairmaster after legs." }
       ]
     }

@@ -19,7 +19,7 @@
       "name": "Upper A",
       "notes": "Machines first, then the pulldown and cable station - no trip to the dumbbell rack. The first three exercises are the heaviest work of the week. Finish with 30 min on the stairmaster.",
       "exercises": [
-        { "exercise": "Plate-Loaded Bench Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210, "cue": "On an incline if the bench adjusts. Stop one rep short on the last set - this is the heaviest pressing of the week.", "muscle": "Chest", "equipment": "Machine", "pattern": "push_h" },
+        { "exercise": "Plate-Loaded Bench Press", "sets": 3, "reps": 8, "minReps": 6, "backOffReps": 1, "weight": 0, "increment": 10, "restSec": 210, "cue": "On an incline if the bench adjusts. The heaviest pressing of the week - the last set is one rep shorter on purpose, and none of the three go to failure.", "muscle": "Chest", "equipment": "Machine", "pattern": "push_h" },
         { "exercise": "Machine Shoulder Press", "sets": 2, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "cue": "Elbows down to at least 90 degrees. Only two sets: the press above it has already done most of the work." },
         { "exercise": "Machine Row - Close Grip", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 150, "cue": "CLOSE grip, elbows tight to your sides, aimed at the lats. Same machine as Wednesday, different job.", "muscle": "Back", "equipment": "Machine", "pattern": "pull_h" },
         { "exercise": "Lat Pulldown", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 5, "restSec": 150, "cue": "LONG WIDE LAT BAR, pronated, hands 1.5x shoulder width. Lean back 20 degrees and pull to the top of your chest." },
@@ -31,14 +31,14 @@
     },
     {
       "name": "Lower A",
-      "notes": "One machine circuit, start to finish: no attachments and no backtracking. No cardio today - this is the hardest session of the week.",
+      "notes": "All machines, no attachments to change. No cardio today - this is the hardest session of the week.",
       "exercises": [
-        { "exercise": "Leg Press", "sets": 3, "reps": 8, "minReps": 6, "weight": 0, "increment": 10, "restSec": 210, "cue": "Feet LOW. As deep as you can go without the lower back rounding. Last set stops one rep short - the heaviest leg work of the week." },
-        { "exercise": "Leg Curl", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 150, "cue": "Lying. Set up for the biggest stretch at the bottom, hips down on the pad." },
-        { "exercise": "Back Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Hold a plate or dumbbell at your chest. Round down, extend to straight, stop there. The only hip hinge in the program.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "hinge" },
+        { "exercise": "Leg Press", "sets": 3, "reps": 8, "minReps": 6, "backOffReps": 1, "weight": 0, "increment": 10, "restSec": 210, "cue": "Feet LOW. As deep as you can go without the lower back rounding. The heaviest leg work of the week - the last set is one rep shorter on purpose, and none of the three go to failure." },
+        { "exercise": "Lying Leg Curl", "sets": 3, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 150, "cue": "Set up for the biggest stretch at the bottom, hips down on the pad.", "muscle": "Hamstrings", "equipment": "Machine", "pattern": "iso_hams" },
+        { "exercise": "Back Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 150, "cue": "Pad across your upper back, feet planted. Push back to straight and stop there - no arching past it. Control the return into the forward bend. This is erectors, not hamstrings.", "muscle": "Back", "equipment": "Machine", "pattern": "iso_back" },
         { "exercise": "Leg Extension", "sets": 3, "reps": 12, "minReps": 10, "weight": 0, "increment": 10, "restSec": 90, "cue": "Seat tilted back, grip the handles. Squeeze at the top." },
         { "exercise": "Hip Abduction", "sets": 2, "reps": 20, "minReps": 15, "weight": 0, "increment": 10, "restSec": 90, "cue": "Lean forward, hold the rails.", "muscle": "Glutes", "equipment": "Machine", "pattern": "iso_glutes" },
-        { "exercise": "Calf Raise", "sets": 4, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 90, "cue": "Standing. 1-2 s pause at the bottom, 30 s stretch after the last set." },
+        { "exercise": "Calf Extension", "sets": 4, "reps": 10, "minReps": 8, "weight": 0, "increment": 10, "restSec": 90, "cue": "The angled seat, legs out near straight - that leg position is what makes this the gastrocnemius. 1-2 s pause at the bottom, 30 s stretch after the last set.", "muscle": "Calves", "equipment": "Machine", "pattern": "iso_calves" },
         { "exercise": "Machine Crunch", "sets": 2, "reps": 12, "minReps": 10, "weight": 0, "increment": 5, "restSec": 90, "cue": "Round the spine down. Hips still.", "muscle": "Core", "equipment": "Machine", "pattern": "core" }
       ]
     },

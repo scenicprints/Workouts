@@ -34,6 +34,8 @@ export interface ProgramFile {
       reps: number
       /** Bottom of a rep range: reps climb from here to `reps` before the weight goes up. */
       minReps?: number
+      /** Reps fewer on the last working set, for a back-off: 3x6 with 1 is targeted 6, 6, 5. */
+      backOffReps?: number
       /** Starting working weight in the file's unit. 0 = set on first session. */
       weight?: number
       /** Added after a session where every set hits the target reps. */
@@ -85,6 +87,7 @@ export function validateProgram(input: unknown): { ok: true; program: ProgramFil
         if (!Number.isInteger(e.reps) || e.reps < 1) errors.push(`Routine "${r.name}", ${e.exercise}: "reps" must be a whole number ≥ 1.`)
         if (e.minReps !== undefined && (!Number.isInteger(e.minReps) || e.minReps < 1 || e.minReps >= e.reps)) errors.push(`Routine "${r.name}", ${e.exercise}: "minReps" must be a whole number from 1 up to one below "reps".`)
         if (e.cue !== undefined && typeof e.cue !== 'string') errors.push(`Routine "${r.name}", ${e.exercise}: "cue" must be text if given.`)
+        if (e.backOffReps !== undefined && (!Number.isInteger(e.backOffReps) || e.backOffReps < 1 || e.reps - e.backOffReps < 1)) errors.push(`Routine "${r.name}", ${e.exercise}: "backOffReps" must be a whole number from 1 up to one below "reps".`)
       })
   })
   return errors.length ? { ok: false, errors } : { ok: true, program: p as ProgramFile }
@@ -130,7 +133,7 @@ export async function importProgram(program: ProgramFile, options: { unit: 'kg' 
         group = groups.get(e.superset) ?? newGroupId()
         groups.set(e.superset, group)
       }
-      items.push({ exerciseId: ex.id!, sets: e.sets, reps: e.reps, minReps: e.minReps, restSec: e.restSec ?? 90, weight: convert(e.weight, 0), increment: convert(e.increment, ex.bodyweight ? 0 : defaultIncrement), group, cue: e.cue?.trim() || undefined })
+      items.push({ exerciseId: ex.id!, sets: e.sets, reps: e.reps, minReps: e.minReps, restSec: e.restSec ?? 90, weight: convert(e.weight, 0), increment: convert(e.increment, ex.bodyweight ? 0 : defaultIncrement), group, cue: e.cue?.trim() || undefined, backOffReps: e.backOffReps })
     }
     for (const [label, g] of groups) {
       if (items.filter((i) => i.group === g).length < 2) {
