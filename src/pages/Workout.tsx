@@ -16,7 +16,7 @@ import { PlateCalculator } from '../components/PlateCalculator'
 import { EquipmentSheet } from '../components/EquipmentSheet'
 import { onSessionFinished } from '../lib/health'
 import { groupEntries, interleaveSets, newGroupId } from '../lib/superset'
-import { distanceUnit, entryHasWork, entryUnfinished, isCardio, newCardioEntry, speedUnit, summarizeCardio, usesIncline, type CardioLog } from '../lib/cardio'
+import { cardioFields, distanceUnit, entryHasWork, entryUnfinished, isCardio, newCardioEntry, speedUnit, summarizeCardio, type CardioLog } from '../lib/cardio'
 import { vitalsFor } from '../lib/health'
 
 const NO_SESSIONS: Session[] = []
@@ -705,7 +705,7 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [running])
-  const incline = usesIncline(exercise)
+  const fields = cardioFields(exercise)
   const stop = () => {
     const end = Date.now()
     onUpdate({ endedAt: end, minutes: Math.max(1, Math.round((end - log.startedAt!) / 60000)) })
@@ -718,7 +718,7 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
           <h2 className="exercise__title">
             <Link to={`/exercises/${exerciseId}`}>{exercise?.name ?? 'Cardio'}</Link>
           </h2>
-          <span className="muted small">{log.targetMinutes ? `Goal ${log.targetMinutes} min` : 'Time, distance and heart rate'}</span>
+          <span className="muted small">{log.targetMinutes ? `Goal ${log.targetMinutes} min` : 'Log what the machine showed'}</span>
           {note ? <span className="small" style={{ display: 'block' }}>{note}</span> : null}
           {cue ? <span className="exercise__cue">{cue}</span> : null}
         </div>
@@ -737,41 +737,13 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
         </div>
       ) : null}
 
-      {!log.done ? (
-        <div className="cardio__timer">
-          {running ? (
-            <>
-              <span className="cardio__clock">{clock(now - log.startedAt!)}</span>
-              <button type="button" className="btn" onClick={stop}>
-                Stop
-              </button>
-            </>
-          ) : log.startedAt && log.endedAt ? (
-            <>
-              <span className="muted small">Timed {clock(log.endedAt - log.startedAt)}</span>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => onUpdate({ startedAt: Date.now(), endedAt: undefined })}>
-                Restart
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn btn--block" onClick={() => onUpdate({ startedAt: Date.now(), endedAt: undefined })}>
-              Start timer
-            </button>
-          )}
-        </div>
-      ) : null}
-
       <div className="item-row__fields cardio__fields">
         <NumberField label="Minutes" value={log.minutes} onChange={(minutes) => onUpdate({ minutes })} step={5} compact />
-        <NumberField label={`Distance (${distanceUnit(unit)})`} value={log.distance ?? 0} onChange={(distance) => onUpdate({ distance: distance || undefined })} step={0.1} compact />
-        {incline ? (
-          <>
-            <NumberField label={`Speed (${speedUnit(unit)})`} value={log.speed ?? 0} onChange={(speed) => onUpdate({ speed: speed || undefined })} step={0.1} compact />
-            <NumberField label="Incline (%)" value={log.incline ?? 0} onChange={(v) => onUpdate({ incline: v || undefined })} step={0.5} compact />
-          </>
-        ) : (
-          <NumberField label="Level" value={log.level ?? 0} onChange={(level) => onUpdate({ level: level || undefined })} step={1} compact />
-        )}
+        {fields.distance ? <NumberField label={`Distance (${distanceUnit(unit)})`} value={log.distance ?? 0} onChange={(distance) => onUpdate({ distance: distance || undefined })} step={0.1} compact /> : null}
+        {fields.floors ? <NumberField label="Floors" value={log.floors ?? 0} onChange={(floors) => onUpdate({ floors: floors || undefined })} step={1} compact integer /> : null}
+        {fields.speed ? <NumberField label={`Speed (${speedUnit(unit)})`} value={log.speed ?? 0} onChange={(speed) => onUpdate({ speed: speed || undefined })} step={0.1} compact /> : null}
+        {fields.incline ? <NumberField label="Incline (%)" value={log.incline ?? 0} onChange={(v) => onUpdate({ incline: v || undefined })} step={0.5} compact /> : null}
+        {fields.level ? <NumberField label="Level" value={log.level ?? 0} onChange={(level) => onUpdate({ level: level || undefined })} step={1} compact /> : null}
         <NumberField label="Avg HR (bpm)" value={log.hrAvg ?? 0} onChange={(hrAvg) => onUpdate({ hrAvg: hrAvg || undefined })} step={1} compact integer />
         <NumberField label="Calories" value={log.calories ?? 0} onChange={(calories) => onUpdate({ calories: calories || undefined })} step={10} compact integer />
       </div>
@@ -787,7 +759,30 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
           'Log cardio'
         )}
       </button>
-      {!log.done ? <p className="muted small" style={{ margin: '8px 0 0' }}>Heart rate and calories fill in from the watch when you log, if Health Connect is on.</p> : null}
+      {!log.done ? (
+        <div className="cardio__timer" style={{ marginTop: 10 }}>
+          {running ? (
+            <>
+              <span className="cardio__clock">{clock(now - log.startedAt!)}</span>
+              <button type="button" className="btn btn--sm" onClick={stop}>
+                Stop
+              </button>
+            </>
+          ) : log.startedAt && log.endedAt ? (
+            <>
+              <span className="muted small">Timed {clock(log.endedAt - log.startedAt)}</span>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => onUpdate({ startedAt: Date.now(), endedAt: undefined })}>
+                Restart
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => onUpdate({ startedAt: Date.now(), endedAt: undefined })}>
+              Or time it in the app
+            </button>
+          )}
+        </div>
+      ) : null}
+      {!log.done ? <p className="muted small" style={{ margin: '8px 0 0' }}>Minutes start at the goal — type over them with what the machine showed. Heart rate and calories fill in from the watch when you log, if Health Connect is on.</p> : null}
     </div>
   )
 }

@@ -11,8 +11,10 @@ export interface CardioLog {
   minutes: number
   /** Minutes the routine asked for. */
   targetMinutes?: number
-  /** Miles for lb users, kilometres for kg users. */
+  /** Miles for lb users, kilometres for kg users. Not every machine reports one. */
   distance?: number
+  /** Floors or flights, for a stair machine - which measures climbing, not distance. */
+  floors?: number
   /** mph or km/h, as the machine shows it. */
   speed?: number
   /** Treadmill incline, percent. */
@@ -36,6 +38,29 @@ export function isCardio(exercise: { equipment?: string } | undefined): boolean 
 /** Treadmills and walks get speed and incline; machines with resistance get a level. */
 export function usesIncline(exercise: { name: string } | undefined): boolean {
   return /treadmill|walk|run|jog/i.test(exercise?.name ?? '')
+}
+
+/** A stair machine counts floors climbed. It has no distance to report, so none is asked for. */
+export function usesFloors(exercise: { name: string } | undefined): boolean {
+  return /stair|stepmill|stepper/i.test(exercise?.name ?? '')
+}
+
+export interface CardioFields {
+  distance: boolean
+  floors: boolean
+  speed: boolean
+  incline: boolean
+  level: boolean
+}
+
+/**
+ * Which numbers this machine can actually give you. Asking a stair climber for miles is asking
+ * for something its console never shows, so the field is not there to be filled in.
+ */
+export function cardioFields(exercise: { name: string } | undefined): CardioFields {
+  if (usesFloors(exercise)) return { distance: false, floors: true, speed: false, incline: false, level: true }
+  if (usesIncline(exercise)) return { distance: true, floors: false, speed: true, incline: true, level: false }
+  return { distance: true, floors: false, speed: false, incline: false, level: true }
 }
 
 export const distanceUnit = (unit: Unit) => (unit === 'kg' ? 'km' : 'mi')
@@ -63,6 +88,7 @@ export function summarizeCardio(c: CardioLog, unit: Unit = 'lb'): string {
   return [
     `${num(c.minutes)} min`,
     c.distance ? `${num(c.distance)} ${distanceUnit(unit)}` : null,
+    c.floors ? `${num(c.floors)} floors` : null,
     c.speed ? `${num(c.speed)} ${speedUnit(unit)}` : null,
     c.incline ? `${num(c.incline)}%` : null,
     c.level ? `level ${num(c.level)}` : null,
