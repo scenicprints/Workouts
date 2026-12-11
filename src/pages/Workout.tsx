@@ -16,7 +16,7 @@ import { PlateCalculator } from '../components/PlateCalculator'
 import { EquipmentSheet } from '../components/EquipmentSheet'
 import { onSessionFinished } from '../lib/health'
 import { groupEntries, interleaveSets, newGroupId } from '../lib/superset'
-import { cardioFields, distanceUnit, entryHasWork, entryUnfinished, isCardio, newCardioEntry, speedUnit, summarizeCardio, type CardioLog } from '../lib/cardio'
+import { cardioFields, cardioForMinutes, distanceUnit, entryHasWork, entryUnfinished, isCardio, newCardioEntry, speedAndDistance, speedUnit, summarizeCardio, type CardioLog } from '../lib/cardio'
 import { vitalsFor } from '../lib/health'
 
 const NO_SESSIONS: Session[] = []
@@ -706,6 +706,12 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
     return () => clearInterval(t)
   }, [running])
   const fields = cardioFields(exercise)
+  // Which of the speed/distance pair was entered by hand: the other one is the app's to fill in.
+  const [typed, setTyped] = useState<'distance' | 'speed' | null>(null)
+  const pair = (which: 'distance' | 'speed') => (value: number) => {
+    setTyped(which)
+    onUpdate(fields.speed ? speedAndDistance(log.minutes, which, value) : { [which]: value || undefined })
+  }
   const stop = () => {
     const end = Date.now()
     onUpdate({ endedAt: end, minutes: Math.max(1, Math.round((end - log.startedAt!) / 60000)) })
@@ -738,10 +744,10 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
       ) : null}
 
       <div className="item-row__fields cardio__fields">
-        <NumberField label="Minutes" value={log.minutes} onChange={(minutes) => onUpdate({ minutes })} step={5} compact />
-        {fields.distance ? <NumberField label={`Distance (${distanceUnit(unit)})`} value={log.distance ?? 0} onChange={(distance) => onUpdate({ distance: distance || undefined })} step={0.1} compact /> : null}
+        <NumberField label="Minutes" value={log.minutes} onChange={(minutes) => onUpdate(fields.speed ? cardioForMinutes(log, minutes, typed) : { minutes })} step={5} compact />
+        {fields.distance ? <NumberField label={`Distance (${distanceUnit(unit)})`} value={log.distance ?? 0} onChange={pair('distance')} step={0.1} compact /> : null}
         {fields.steps ? <NumberField label="Steps" value={log.steps ?? 0} onChange={(steps) => onUpdate({ steps: steps || undefined })} step={10} compact integer /> : null}
-        {fields.speed ? <NumberField label={`Speed (${speedUnit(unit)})`} value={log.speed ?? 0} onChange={(speed) => onUpdate({ speed: speed || undefined })} step={0.1} compact /> : null}
+        {fields.speed ? <NumberField label={`Speed (${speedUnit(unit)})`} value={log.speed ?? 0} onChange={pair('speed')} step={0.1} compact /> : null}
         {fields.incline ? <NumberField label="Incline (%)" value={log.incline ?? 0} onChange={(v) => onUpdate({ incline: v || undefined })} step={0.5} compact /> : null}
         {fields.level ? <NumberField label="Level" value={log.level ?? 0} onChange={(level) => onUpdate({ level: level || undefined })} step={1} compact /> : null}
         <NumberField label="Avg HR (bpm)" value={log.hrAvg ?? 0} onChange={(hrAvg) => onUpdate({ hrAvg: hrAvg || undefined })} step={1} compact integer />

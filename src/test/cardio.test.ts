@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkoutsDB, seedIfEmpty } from '../db'
-import { cardioFields, cardioMinutes, isCardio, summarizeCardio, usesSteps } from '../lib/cardio'
+import { cardioFields, cardioForMinutes, cardioMinutes, isCardio, speedAndDistance, summarizeCardio, usesSteps } from '../lib/cardio'
 
 let database: WorkoutsDB
 vi.mock('../db', async (importOriginal) => {
@@ -93,5 +93,41 @@ describe('what each machine can tell you', () => {
   it('reads steps back in the summary', () => {
     expect(summarizeCardio({ minutes: 30, steps: 1450, level: 8, done: true }, 'lb')).toBe('30 min · 1450 steps · level 8')
     expect(summarizeCardio({ minutes: 25, distance: 1.4, speed: 3.2, incline: 12, done: true }, 'lb')).toBe('25 min · 1.4 mi · 3.2 mph · 12%')
+  })
+})
+
+describe('the third number works itself out', () => {
+  it('turns a distance into the speed it took', () => {
+    expect(speedAndDistance(25, 'distance', 1.4)).toEqual({ distance: 1.4, speed: 3.36 })
+    expect(speedAndDistance(60, 'distance', 3)).toEqual({ distance: 3, speed: 3 })
+  })
+
+  it('turns a speed into the distance it covers', () => {
+    expect(speedAndDistance(25, 'speed', 3.4)).toEqual({ speed: 3.4, distance: 1.42 })
+    expect(speedAndDistance(30, 'speed', 4)).toEqual({ speed: 4, distance: 2 })
+  })
+
+  it('never rounds the number that was typed in', () => {
+    // 1.37 at 25 min is 3.288 mph. The speed rounds; the distance he entered does not.
+    expect(speedAndDistance(25, 'distance', 1.37)).toEqual({ distance: 1.37, speed: 3.29 })
+  })
+
+  it('clears the pair when one of them is cleared', () => {
+    expect(speedAndDistance(25, 'distance', 0)).toEqual({ distance: undefined, speed: undefined })
+  })
+
+  it('holds the typed number when there is no time to divide by', () => {
+    expect(speedAndDistance(0, 'speed', 3.4)).toEqual({ speed: 3.4 })
+  })
+
+  it('redoes the calculated half when the minutes change, not the typed half', () => {
+    const log = { minutes: 25, distance: 1.4, speed: 3.36, done: false }
+    expect(cardioForMinutes(log, 30, 'distance')).toEqual({ minutes: 30, distance: 1.4, speed: 2.8 })
+    expect(cardioForMinutes(log, 30, 'speed')).toEqual({ minutes: 30, speed: 3.36, distance: 1.68 })
+  })
+
+  it('uses a speed carried over from last time when neither has been touched', () => {
+    expect(cardioForMinutes({ minutes: 0, speed: 3.2, done: false }, 30, null)).toEqual({ minutes: 30, speed: 3.2, distance: 1.6 })
+    expect(cardioForMinutes({ minutes: 0, done: false }, 30, null)).toEqual({ minutes: 30 })
   })
 })

@@ -63,6 +63,33 @@ export function cardioFields(exercise: { name: string } | undefined): CardioFiel
   return { distance: true, steps: false, speed: false, incline: false, level: true }
 }
 
+/**
+ * Minutes, distance and speed are two independent numbers and a third that follows from them.
+ * Given the one just typed, work out its partner: 1.4 miles in 25 minutes is 3.36 mph, and
+ * 3.4 mph for 25 minutes is 1.42 miles. The typed number comes back untouched - only its partner
+ * is calculated, so nothing entered by hand gets rounded out from under it.
+ */
+export function speedAndDistance(minutes: number, typed: 'distance' | 'speed', value: number): Pick<CardioLog, 'distance' | 'speed'> {
+  // Clearing one of the pair clears the other: a speed with no distance behind it is a leftover.
+  if (!(value > 0)) return { distance: undefined, speed: undefined }
+  const hours = minutes / 60
+  if (!(hours > 0)) return typed === 'distance' ? { distance: value } : { speed: value }
+  const round = (n: number) => Math.round(n * 100) / 100
+  return typed === 'distance' ? { distance: value, speed: round(value / hours) } : { speed: value, distance: round(value * hours) }
+}
+
+/**
+ * The time changed, so the derived half of the pair is stale. `typed` is the half entered by
+ * hand, which is never the one recalculated. With neither touched yet, a speed carried over from
+ * last time stands in, so putting the minutes in fills in the distance that implies.
+ */
+export function cardioForMinutes(log: CardioLog, minutes: number, typed: 'distance' | 'speed' | null): Partial<CardioLog> {
+  const source = typed ?? (log.speed && !log.distance ? 'speed' : log.distance && !log.speed ? 'distance' : null)
+  const value = source === 'distance' ? log.distance : source === 'speed' ? log.speed : undefined
+  if (!source || !value) return { minutes }
+  return { minutes, ...speedAndDistance(minutes, source, value) }
+}
+
 export const distanceUnit = (unit: Unit) => (unit === 'kg' ? 'km' : 'mi')
 export const speedUnit = (unit: Unit) => (unit === 'kg' ? 'km/h' : 'mph')
 
