@@ -740,7 +740,7 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
       <div className="item-row__fields cardio__fields">
         <NumberField label="Minutes" value={log.minutes} onChange={(minutes) => onUpdate({ minutes })} step={5} compact />
         {fields.distance ? <NumberField label={`Distance (${distanceUnit(unit)})`} value={log.distance ?? 0} onChange={(distance) => onUpdate({ distance: distance || undefined })} step={0.1} compact /> : null}
-        {fields.floors ? <NumberField label="Floors" value={log.floors ?? 0} onChange={(floors) => onUpdate({ floors: floors || undefined })} step={1} compact integer /> : null}
+        {fields.steps ? <NumberField label="Steps" value={log.steps ?? 0} onChange={(steps) => onUpdate({ steps: steps || undefined })} step={10} compact integer /> : null}
         {fields.speed ? <NumberField label={`Speed (${speedUnit(unit)})`} value={log.speed ?? 0} onChange={(speed) => onUpdate({ speed: speed || undefined })} step={0.1} compact /> : null}
         {fields.incline ? <NumberField label="Incline (%)" value={log.incline ?? 0} onChange={(v) => onUpdate({ incline: v || undefined })} step={0.5} compact /> : null}
         {fields.level ? <NumberField label="Level" value={log.level ?? 0} onChange={(level) => onUpdate({ level: level || undefined })} step={1} compact /> : null}
