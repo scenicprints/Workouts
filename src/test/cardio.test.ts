@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkoutsDB, seedIfEmpty } from '../db'
-import { cardioMinutes, isCardio, summarizeCardio } from '../lib/cardio'
+import { cardioFields, cardioMinutes, isCardio, summarizeCardio, usesSteps } from '../lib/cardio'
 
 let database: WorkoutsDB
 vi.mock('../db', async (importOriginal) => {
@@ -66,5 +66,32 @@ describe('cardio', () => {
     await database.sessions.update(skipped.id!, { entries: skipped.entries })
     await sessions.finishSession(skipped.id!)
     expect((await database.sessions.get(skipped.id!))!.entries).toHaveLength(1)
+  })
+})
+
+describe('what each machine can tell you', () => {
+  const fieldsFor = (name: string) => cardioFields({ name })
+
+  it('asks a stair machine for steps, never for miles', () => {
+    // A stairmaster console has no distance on it, so there is nothing to type in that box.
+    expect(fieldsFor('Stair Climber')).toMatchObject({ steps: true, distance: false, speed: false, incline: false, level: true })
+    expect(usesSteps({ name: 'Stepper' })).toBe(true)
+    expect(usesSteps({ name: 'Stationary Bike' })).toBe(false)
+  })
+
+  it('asks a treadmill for speed and incline', () => {
+    expect(fieldsFor('Incline Treadmill Walk')).toMatchObject({ distance: true, speed: true, incline: true, steps: false, level: false })
+    expect(fieldsFor('Treadmill Run').speed).toBe(true)
+  })
+
+  it('asks everything else for distance and a level', () => {
+    for (const name of ['Stationary Bike', 'Elliptical', 'Rowing Machine']) {
+      expect(fieldsFor(name), name).toMatchObject({ distance: true, level: true, steps: false, speed: false, incline: false })
+    }
+  })
+
+  it('reads steps back in the summary', () => {
+    expect(summarizeCardio({ minutes: 30, steps: 1450, level: 8, done: true }, 'lb')).toBe('30 min · 1450 steps · level 8')
+    expect(summarizeCardio({ minutes: 25, distance: 1.4, speed: 3.2, incline: 12, done: true }, 'lb')).toBe('25 min · 1.4 mi · 3.2 mph · 12%')
   })
 })
