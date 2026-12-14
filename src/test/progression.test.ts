@@ -290,3 +290,42 @@ describe('workouts, not weekdays', () => {
     expect(workoutCount(plan, 5)).toEqual({ inWeek: 2, perWeek: 2, before: 3, total: 4 })
   })
 })
+
+describe('a weight that is plainly too heavy, while cutting', () => {
+  // 8-10 is the shape most of the five-day cut uses. One session a week, so four misses is a month.
+  const item: RoutineItem = { exerciseId: 1, sets: 3, reps: 10, minReps: 8, restSec: 90, weight: 50, increment: 5 }
+  const opts = { cutting: true, step: { step: 5, anchor: 50 } }
+  const at = (weight: number, reps: number[], targetReps: number): SessionEntry => ({
+    exerciseId: 1, restSec: 90, increment: 5,
+    sets: reps.map((r) => ({ reps: r, weight, done: true, kind: 'work' as const, targetReps, targetWeight: weight })),
+  })
+
+  it('drops on the second miss when the best set cannot reach the bottom of the range', () => {
+    const bad = at(50, [6, 6, 6], 10) // 6 is under the range's own floor of 8
+    expect(nextTarget(item, bad, { ...opts, history: [] })).toMatchObject({ weight: 50, reps: 10, reason: 'repeat' })
+    expect(nextTarget(item, bad, { ...opts, history: [bad] })).toMatchObject({ weight: 45, reps: 8, reason: 'reset' })
+  })
+
+  it('stays patient while the reps are still inside the range', () => {
+    const near = at(50, [9, 9, 9], 10) // short of the ask but above the floor: keep working
+    for (const history of [[], [near], [near, near]]) {
+      expect(nextTarget(item, near, { ...opts, history }), `${history.length + 1} misses`).toMatchObject({ weight: 50, reps: 10, reason: 'repeat' })
+    }
+    expect(nextTarget(item, near, { ...opts, history: [near, near, near] })).toMatchObject({ weight: 45, reps: 8, reason: 'reset' })
+  })
+
+  it('reads the best set, so one tired closing set is only a miss', () => {
+    const faded = at(50, [10, 10, 6], 10)
+    expect(nextTarget(item, faded, { ...opts, history: [faded] })).toMatchObject({ weight: 50, reps: 10, reason: 'repeat' })
+  })
+
+  it('counts missing the bottom of the range itself', () => {
+    const atFloor = at(50, [7, 7, 7], 8) // asked for the floor, could not make it
+    expect(nextTarget(item, atFloor, { ...opts, history: [atFloor] })).toMatchObject({ weight: 45, reps: 8, reason: 'reset' })
+  })
+
+  it('leaves the not-cutting rule alone', () => {
+    const near = at(50, [9, 9, 9], 10)
+    expect(nextTarget(item, near, { step: opts.step, cutting: false, history: [near] })).toMatchObject({ weight: 45, reason: 'reset' })
+  })
+})
