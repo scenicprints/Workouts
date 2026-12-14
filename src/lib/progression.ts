@@ -58,6 +58,12 @@ export function overshot(sets: SetEntry[], margin = 2): boolean {
   return done.every((s) => s.reps >= (s.targetReps as number) + margin)
 }
 
+/** The most reps on any completed work set, or 0 when nothing was completed. */
+export function bestReps(sets: SetEntry[]): number {
+  const done = sets.filter((s) => s.done && s.kind !== 'warmup')
+  return done.length ? Math.max(...done.map((s) => s.reps)) : 0
+}
+
 /** The rep target the last session was working to (the highest target among its work sets). */
 export function targetRepsOf(entry: SessionEntry | undefined): number | undefined {
   if (!entry) return undefined
@@ -108,8 +114,9 @@ export interface NextTargetOptions {
  * - Readiness can hold the weight (and the reps) in place after a clean session.
  * - Missed: repeat the same weight and reps.
  * - Missed twice in a row at the same weight: drop to the grid weight nearest 90% instead of
- *   repeating a third time. While cutting, only when reps fell between the two misses, or after
- *   four misses in a row. When the equipment is too coarse to drop, reps go back to the bottom.
+ *   repeating a third time. While cutting, only when reps fell between the two misses, when the
+ *   best set could not reach the bottom of the rep range, or after four misses in a row. When the
+ *   equipment is too coarse to drop, reps go back to the bottom.
  * - Deload week: the grid weight nearest 90% of what it would otherwise be.
  */
 export function nextTarget(item: RoutineItem, previous: SessionEntry | undefined, options: NextTargetOptions = {}): Target {
@@ -161,7 +168,12 @@ export function nextTarget(item: RoutineItem, previous: SessionEntry | undefined
         misses++
       }
       const fell = older.length > 0 && sameTarget(older[0]) && totalReps(previous.sets) < totalReps(older[0].sets)
-      const reset = options.cutting ? (misses >= 2 && fell) || misses >= 4 : misses >= 2
+      // Short of the bottom of the range on the BEST set is the load being wrong, not a bad day:
+      // the patience that cutting buys is for reps drifting inside the range, not for a weight
+      // that no longer supports it. Judged on the best set, so one tired closing set is still
+      // just a miss, and a routine comes round weekly - four misses is a month of the same ask.
+      const belowRange = bestReps(previous.sets) < bottom
+      const reset = options.cutting ? (misses >= 2 && (fell || belowRange)) || misses >= 4 : misses >= 2
       if (reset) {
         weight = dropBelow(last, step, anchor, limits)
         reps = bottom
