@@ -419,3 +419,52 @@ describe('resetHistory', () => {
     expect((await database.exercises.get(routine.items[0].exerciseId))?.gearId).toBe(gearId)
   })
 })
+
+describe('the same exercise twice in one routine', () => {
+  async function topAndBackOff() {
+    const bench = (await database.exercises.where('name').equals('Dumbbell Bench Press').first())!
+    const id = await database.routines.add({
+      name: 'Top and back-off',
+      items: [
+        { exerciseId: bench.id!, sets: 3, reps: 6, restSec: 180, weight: 200, increment: 5 },
+        { exerciseId: bench.id!, sets: 1, reps: 12, restSec: 90, weight: 120, increment: 5 },
+      ],
+      createdAt: 0,
+      updatedAt: 0,
+    })
+    return (await database.routines.get(id))!
+  }
+  const shape = (s: { entries: { sets: { targetWeight?: number; targetReps?: number }[] }[] }) =>
+    s.entries.map((e) => e.sets.map((x) => [x.targetWeight, x.targetReps]))
+
+  it('keeps the back-off row on its own weight instead of the top set\'s', async () => {
+    const routine = await topAndBackOff()
+    const first = await sessions.startRoutineSession(routine)
+    const s1 = (await database.sessions.get(first))!
+    expect(shape(s1)).toEqual([[[200, 6], [200, 6], [200, 6]], [[120, 12]]])
+
+    s1.entries[0].sets = s1.entries[0].sets.map((x) => ({ ...x, weight: 200, reps: 6, done: true }))
+    s1.entries[1].sets = s1.entries[1].sets.map((x) => ({ ...x, weight: 120, reps: 12, done: true }))
+    await database.sessions.update(first, { entries: s1.entries })
+    await sessions.finishSession(first)
+
+    // Before this was fixed the back-off row read the top set's history and came back at 210x12,
+    // heavier than the set above it. Each row now follows the weight it was actually trained at.
+    const second = await sessions.startRoutineSession(routine)
+    const [top, backOff] = shape((await database.sessions.get(second))!)
+    expect(top.every(([w]) => w === 210)).toBe(true)
+    expect(backOff).toEqual([[130, 12]])
+  })
+
+  it('gives the second row no history of its own when only the first was trained', async () => {
+    const routine = await topAndBackOff()
+    const first = await sessions.startRoutineSession(routine)
+    const s1 = (await database.sessions.get(first))!
+    s1.entries[0].sets = s1.entries[0].sets.map((x) => ({ ...x, weight: 200, reps: 6, done: true }))
+    await database.sessions.update(first, { entries: s1.entries })
+    await sessions.finishSession(first)
+
+    const [, backOff] = shape((await database.sessions.get(await sessions.startRoutineSession(routine)))!)
+    expect(backOff).toEqual([[120, 12]]) // back to the routine's own seed, not the top set's 210
+  })
+})

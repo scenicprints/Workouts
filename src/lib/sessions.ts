@@ -111,8 +111,12 @@ export async function startRoutineSession(routine: Routine, options: StartOption
   const earlyDeload = !!rules?.deload && !isDeload
   if (earlyDeload) isDeload = true
   if (rules?.dropSet || earlyDeload) dropSet = true
+  // How many earlier rows already used this exercise, so a repeated lift reads its own history.
+  const occurrences = new Map<number, number>()
   const entries: SessionEntry[] = routine.items.map((item) => {
-    const [previous, ...older] = recentEntriesFor(history, item.exerciseId, routine.id, 5)
+    const occurrence = occurrences.get(item.exerciseId) ?? 0
+    occurrences.set(item.exerciseId, occurrence + 1)
+    const [previous, ...older] = recentEntriesFor(history, item.exerciseId, routine.id, 5, occurrence)
     // Cardio has no progression: the routine's reps are its minutes, and last time's machine settings carry over.
     const cardioExercise = exercises.get(item.exerciseId)
     if (isCardio(cardioExercise)) return { ...newCardioEntry(cardioExercise!, item.reps, previous, unit), cue: item.cue }

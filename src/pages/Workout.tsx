@@ -265,12 +265,15 @@ function ActiveWorkout({ session }: { session: Session }) {
     return labels.every((l) => l === labels[0]) ? labels[0] : labels.map((l) => l ?? '?').join(' + ')
   }
 
+  // Which turn of this exercise the row is: the second Bench Press row reads the second one logged.
+  const occurrenceOf = (ei: number) => session.entries.slice(0, ei).filter((e) => e.exerciseId === session.entries[ei].exerciseId).length
+
   const panelProps = (ei: number) => ({
     entry: session.entries[ei],
     exercise: exercises?.get(session.entries[ei].exerciseId),
     gear: gearById?.get(exercises?.get(session.entries[ei].exerciseId)?.gearId ?? -1),
     unit,
-    previous: latestEntryFor(history, session.entries[ei].exerciseId),
+    previous: latestEntryFor(history, session.entries[ei].exerciseId, undefined, occurrenceOf(ei)),
     timerOn,
     onLog: (si: number) => logSet(ei, si),
     onUpdate: (si: number, patch: Partial<SetEntry>) => updateSet(ei, si, patch),
