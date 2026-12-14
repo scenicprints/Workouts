@@ -156,6 +156,36 @@ describe('suggestStartingWeight', () => {
   })
 })
 
+describe('recentEntriesFor picking between repeats of one exercise', () => {
+  // One session, two entries for the same lift: a heavy top row then a lighter back-off row.
+  const sessions: Session[] = [
+    { id: 1, name: 'A', startedAt: 1, finishedAt: 100, routineId: 7, entries: [entry([[6, 200]]), entry([[12, 120]])] },
+    { id: 2, name: 'A', startedAt: 2, finishedAt: 200, routineId: 7, entries: [entry([[6, 210]]), entry([[12, 130]])] },
+  ]
+
+  it('gives each row the weight that row was trained at', () => {
+    expect(recentEntriesFor(sessions, 1, 7, 2, 0).map((e) => e.sets[0].weight)).toEqual([210, 200])
+    expect(recentEntriesFor(sessions, 1, 7, 2, 1).map((e) => e.sets[0].weight)).toEqual([130, 120])
+  })
+
+  it('reads the first entry when no occurrence is asked for', () => {
+    expect(recentEntriesFor(sessions, 1, 7, 1).map((e) => e.sets[0].weight)).toEqual([210])
+    expect(latestEntryFor(sessions, 1, 7, 1)?.sets[0].weight).toBe(130)
+  })
+
+  it('finds nothing for a row the session never had', () => {
+    expect(recentEntriesFor(sessions, 1, 7, 2, 2)).toEqual([])
+  })
+
+  it('skips a session where that row was left untrained', () => {
+    const half: Session[] = [
+      { id: 3, name: 'A', startedAt: 3, finishedAt: 300, routineId: 7, entries: [entry([[6, 215]]), entry([[12, 0, false]])] },
+      ...sessions,
+    ]
+    expect(recentEntriesFor(half, 1, 7, 1, 1).map((e) => e.sets[0].weight)).toEqual([130])
+  })
+})
+
 describe('recentEntriesFor', () => {
   it('returns newest first and respects the count', () => {
     const sessions: Session[] = [

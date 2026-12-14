@@ -191,23 +191,31 @@ function dropBelow(weight: number, step: number, anchor: number, limits: Pick<Lo
   return dropped
 }
 
-/** The most recent finished entries for an exercise, newest first, optionally scoped to a routine. */
-export function recentEntriesFor(sessions: Session[], exerciseId: number, routineId?: number, count = 2): SessionEntry[] {
+/**
+ * The most recent finished entries for an exercise, newest first, optionally scoped to a routine.
+ *
+ * `occurrence` picks which one when a routine does the same exercise more than once - a heavy top
+ * row and a lighter back-off row, say. Row 0 reads the session's first entry for that exercise,
+ * row 1 its second, so each row follows its own history instead of all of them reading the first
+ * and dragging the lighter rows up to the heaviest one's weight. An entry that was not trained
+ * gives that row nothing for that session, and the search carries on into older ones.
+ */
+export function recentEntriesFor(sessions: Session[], exerciseId: number, routineId?: number, count = 2, occurrence = 0): SessionEntry[] {
   const finished = sessions
     .filter((s) => s.finishedAt && (routineId === undefined || s.routineId === routineId))
     .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
   const out: SessionEntry[] = []
   for (const s of finished) {
-    const entry = s.entries.find((e) => e.exerciseId === exerciseId && (e.cardio ? e.cardio.done : e.sets.some((x) => x.done)))
-    if (entry) out.push(entry)
+    const entry = s.entries.filter((e) => e.exerciseId === exerciseId)[occurrence]
+    if (entry && (entry.cardio ? entry.cardio.done : entry.sets.some((x) => x.done))) out.push(entry)
     if (out.length >= count) break
   }
   return out
 }
 
 /** Find the latest finished session entry for an exercise, optionally scoped to a routine. */
-export function latestEntryFor(sessions: Session[], exerciseId: number, routineId?: number): SessionEntry | undefined {
-  return recentEntriesFor(sessions, exerciseId, routineId, 1)[0]
+export function latestEntryFor(sessions: Session[], exerciseId: number, routineId?: number, occurrence = 0): SessionEntry | undefined {
+  return recentEntriesFor(sessions, exerciseId, routineId, 1, occurrence)[0]
 }
 
 /**
