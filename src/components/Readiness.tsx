@@ -10,7 +10,7 @@ export function ReadinessPill({ level }: { level: Read['level'] }) {
 }
 
 /** The readiness read as a card: level, score, and the lines behind it. */
-export function ReadinessCard({ readiness, title = 'Readiness', when }: { readiness: Read & { earlyDeload?: boolean }; title?: string; when?: string }) {
+export function ReadinessCard({ readiness, title = 'Readiness', when }: { readiness: Read & { earlyDeload?: boolean; keptSets?: boolean }; title?: string; when?: string }) {
   return (
     <div className="card">
       <div className="row row--between">

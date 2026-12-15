@@ -334,7 +334,8 @@ function ActiveWorkout({ session }: { session: Session }) {
             <p className="small muted">Nothing is holding you back today.</p>
           )}
           <p className="small muted">
-            Read from your watch, your weigh-ins and your own results. Fix what it names and the next session lifts the hold; to train through it anyway, add the set back with “+ Add set” and type the weight you want.
+            Read from your watch, your weigh-ins and your own results. Fix what it names and the next session lifts the hold; to train through it anyway, type the weight you want
+            {session.readiness.keptSets ? '' : ' and put the set back with “+ Add set”'}.
           </p>
         </div>
       ) : null}
