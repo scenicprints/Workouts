@@ -1,4 +1,4 @@
-import type { Plan, RoutineItem, Session, SessionEntry, SetEntry, Unit } from '../db'
+import { newestFirst, type Plan, type RoutineItem, type Session, type SessionEntry, type SetEntry, type Unit } from '../db'
 import { clampToLimits, dropToGrid, repBuffer, snapToGrid, stepShare, type LoadStep } from './loadStep'
 
 /** Epley estimated one-rep max. Returns 0 for empty sets. */
@@ -230,7 +230,7 @@ function dropBelow(weight: number, step: number, anchor: number, limits: Pick<Lo
 export function recentEntriesFor(sessions: Session[], exerciseId: number, routineId?: number, count = 2, occurrence = 0): SessionEntry[] {
   const finished = sessions
     .filter((s) => s.finishedAt && (routineId === undefined || s.routineId === routineId))
-    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
+    .sort(newestFirst)
   const out: SessionEntry[] = []
   for (const s of finished) {
     const entry = s.entries.filter((e) => e.exerciseId === exerciseId)[occurrence]

@@ -206,6 +206,18 @@ describe('recentEntriesFor', () => {
     ]
     expect(recentEntriesFor(sessions, 1, 7, 2).map((e) => e.sets[0].weight)).toEqual([60, 55])
   })
+
+  it('breaks a tie on finishedAt with the id, not with whatever order they arrived in', () => {
+    // Two sessions on the same millisecond: a restore writing a batch, or a fast machine. Sorting
+    // on finishedAt alone leaves them in arrival order - oldest id first out of Dexie - and the
+    // older one is then read as "last time".
+    const sessions: Session[] = [
+      { id: 1, name: 'A', startedAt: 1, finishedAt: 100, routineId: 7, entries: [entry([[5, 50]])] },
+      { id: 2, name: 'A', startedAt: 2, finishedAt: 100, routineId: 7, entries: [entry([[5, 55]])] },
+    ]
+    expect(recentEntriesFor(sessions, 1, 7, 2).map((e) => e.sets[0].weight)).toEqual([55, 50])
+    expect(recentEntriesFor([...sessions].reverse(), 1, 7, 2).map((e) => e.sets[0].weight)).toEqual([55, 50])
+  })
 })
 
 describe('latestEntryFor', () => {

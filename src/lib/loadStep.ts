@@ -1,4 +1,4 @@
-import type { Exercise, LoadLimits, Session, Unit } from '../db'
+import { newestFirst, type Exercise, type LoadLimits, type Session, type Unit } from '../db'
 
 /**
  * The smallest change in load a piece of equipment allows, and where that knowledge came from.
@@ -49,7 +49,7 @@ function onGrid(weight: number, anchor: number, step: number): boolean {
 export function loggedWeights(sessions: Session[], exerciseId: number | number[]): number[] {
   const ids = Array.isArray(exerciseId) ? exerciseId : [exerciseId]
   const out: number[] = []
-  for (const s of [...sessions].filter((x) => x.finishedAt).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))) {
+  for (const s of [...sessions].filter((x) => x.finishedAt).sort(newestFirst)) {
     for (const id of ids) {
       for (const e of s.entries) {
         if (e.exerciseId !== id) continue
