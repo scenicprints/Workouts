@@ -1,4 +1,4 @@
-import type { BodyEntry, DailyEntry, Session, Unit } from '../db'
+import { newestFirst, type BodyEntry, type DailyEntry, type Session, type Unit } from '../db'
 import { hitAllTargets } from './progression'
 
 /**
@@ -128,7 +128,7 @@ function recoverySignals(daily: DailyEntry[], sessions: Session[], now: number):
 
   const finished = sessions
     .filter((s) => s.finishedAt && s.finishedAt <= now && s.entries.length > 0)
-    .sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0))
+    .sort(newestFirst)
   const recent = finished.filter((s) => (s.finishedAt ?? 0) > now - 10 * DAY)
 
   const [last] = recent

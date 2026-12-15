@@ -25,6 +25,19 @@ export type Pattern =
   | 'carry'
   | 'cardio'
 
+/**
+ * Newest finished session first, ties broken by id.
+ *
+ * `finishedAt` is a millisecond clock, and two sessions can land on the same one - a restore that
+ * writes a batch, or simply a fast machine. Sorting on it alone leaves those two in whatever order
+ * they arrived in, which for a Dexie table is oldest id first: progression then reads the older
+ * session as "last time" and asks for a weight that was already beaten. Falling back to the id
+ * makes the answer the same everywhere, every time.
+ */
+export function newestFirst(a: Pick<Session, 'finishedAt' | 'id'>, b: Pick<Session, 'finishedAt' | 'id'>): number {
+  return (b.finishedAt ?? 0) - (a.finishedAt ?? 0) || (b.id ?? 0) - (a.id ?? 0)
+}
+
 export interface Exercise {
   id?: number
   name: string
