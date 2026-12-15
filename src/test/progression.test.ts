@@ -147,9 +147,20 @@ describe('suggestStartingWeight', () => {
     expect(suggestStartingWeight(sessions, 1, 8, 'lb')).toBe(100)
   })
   it('scales 90% of the estimated max to a new rep target, rounded to a plate', () => {
-    // e1RM 126.7 -> at 5 reps 108.6 -> 90% = 97.7 -> 100 lb
+    // e1RM 126.7 -> at 5 reps 108.6 -> 90% = 97.7, but 100 for 8 reps is already done, so 100.
     expect(suggestStartingWeight(sessions, 1, 5, 'lb')).toBe(100)
-    expect(suggestStartingWeight(sessions, 1, 5, 'kg')).toBe(97.5)
+    expect(suggestStartingWeight(sessions, 1, 5, 'kg')).toBe(100)
+  })
+  it('never suggests less than a weight already lifted for more reps', () => {
+    // 130 x 10 done. Asked for 8 reps the raw estimate is 123 - under a weight he has held for
+    // longer, which would read as the plan going backwards on an exercise he just trained.
+    const did: Session[] = [{ id: 1, name: 'Old', startedAt: 1, finishedAt: 100, routineId: 3, entries: [entry([[10, 130]], 10)] }]
+    expect(suggestStartingWeight(did, 1, 8, 'lb')).toBe(130)
+    expect(suggestStartingWeight(did, 1, 10, 'lb')).toBe(130)
+  })
+  it('still comes down when the new target asks for more reps', () => {
+    const did: Session[] = [{ id: 1, name: 'Old', startedAt: 1, finishedAt: 100, routineId: 3, entries: [entry([[6, 200]], 6)] }]
+    expect(suggestStartingWeight(did, 1, 15, 'lb')).toBeLessThan(200)
   })
   it('has nothing to say without history', () => {
     expect(suggestStartingWeight(sessions, 2, 5, 'lb')).toBeUndefined()
