@@ -2,7 +2,7 @@ import { db, type Plan, type Routine, type Session, type SessionEntry, type Sess
 import { hasRepRange, nextTarget, nextWorkoutIndex, planPosition, recentEntriesFor, suggestStartingWeight, workoutCount, type Target } from './progression'
 import { assessReadiness, canAssess, type Readiness } from './readiness'
 import { formatWeight } from './format'
-import { loggedWeights, resolveStep } from './loadStep'
+import { clampToLimits, loggedWeights, resolveStep, snapToGrid, type LoadStep } from './loadStep'
 import { entryHasWork, isCardio, newCardioEntry } from './cardio'
 
 /** In-progress sessions store finishedAt = 0 so Dexie can index them. */
@@ -22,6 +22,33 @@ function blankSets(count: number, weight: number, reps: number, backOff = 0): Se
     const target = backOff > 0 && count > 1 && i === count - 1 ? Math.max(1, reps - backOff) : reps
     return { reps: target, weight, done: false, kind: 'work' as const, targetReps: target, targetWeight: weight }
   })
+}
+
+/** How hard the ramp sets go, as a share of the working weight. The opener takes both. */
+const WARMUP_PCT = [0.5, 0.75]
+
+/**
+ * The ramp that goes in front of the work sets.
+ *
+ * Every work set of a lift carries the same load - that is what straight sets are, and the program
+ * is built on them - so a lift with nothing in front of it reads as one number three times over.
+ * A ramp is also simply what you do: nobody sits down and does their first working set cold.
+ *
+ * Only the lifts that earn one get it, which is what keeps this from becoming the same noise in a
+ * new shape: the session's opener takes two, the first lift of each later muscle group takes one,
+ * and anything after that is already warm. A percentage that snaps back onto the working weight is
+ * dropped, because a warm-up at the working load is not a warm-up, and so is anything the
+ * equipment cannot actually make - bodyweight and cardio have no ramp at all.
+ */
+export function warmupSets(weight: number, count: number, step: LoadStep): SetEntry[] {
+  if (weight <= 0 || count <= 0 || step.step <= 0) return []
+  const out: SetEntry[] = []
+  for (const pct of WARMUP_PCT.slice(Math.max(0, WARMUP_PCT.length - count))) {
+    const w = clampToLimits(snapToGrid(weight * pct, step.step, step.anchor), step)
+    if (w <= 0 || w >= weight || out.some((s) => s.weight === w)) continue
+    out.push({ reps: pct < 0.6 ? 8 : 5, weight: w, done: false, kind: 'warmup' })
+  }
+  return out
 }
 
 export async function startEmptySession(name = 'Workout'): Promise<number> {
@@ -113,6 +140,8 @@ export async function startRoutineSession(routine: Routine, options: StartOption
   if (rules?.dropSet || earlyDeload) dropSet = true
   // How many earlier rows already used this exercise, so a repeated lift reads its own history.
   const occurrences = new Map<number, number>()
+  // Muscle groups already ramped up, so only the lifts that need a warm-up carry one.
+  const warmedMuscles = new Set<string>()
   const entries: SessionEntry[] = routine.items.map((item) => {
     const occurrence = occurrences.get(item.exerciseId) ?? 0
     occurrences.set(item.exerciseId, occurrence + 1)
@@ -124,6 +153,10 @@ export async function startRoutineSession(routine: Routine, options: StartOption
     const suggestedWeight = !previous && item.weight <= 0 ? suggestStartingWeight(finished, item.exerciseId, firstReps, unit) : undefined
     const exercise = exercises.get(item.exerciseId)
     const compound = !!exercise?.compound
+    const opener = warmedMuscles.size === 0
+    const muscle = exercise?.muscle ?? ''
+    const warmups = opener ? 2 : warmedMuscles.has(muscle) ? 0 : 1
+    warmedMuscles.add(muscle)
     // What this equipment moves in: the gear's own numbers, else learned from every weight logged on
     // it (pooled across the exercises that share the gear), else the routine's seed.
     const gear = exercise?.gearId ? gearById.get(exercise.gearId) : undefined
@@ -147,7 +180,7 @@ export async function startRoutineSession(routine: Routine, options: StartOption
       group: item.group,
       cue: item.cue,
       note: describeTarget(target, unit, readiness),
-      sets: blankSets(sets, target.weight, target.reps, item.backOffReps),
+      sets: [...warmupSets(target.weight, warmups, step), ...blankSets(sets, target.weight, target.reps, item.backOffReps)],
     }
   })
   // Record what the read actually did here, not what its level usually means, so the finished
