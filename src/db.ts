@@ -75,10 +75,9 @@ export interface RoutineItem {
    */
   minReps?: number
   /**
-   * Reps fewer on the final working set, for a deliberate back-off: 3 sets of 6 with
-   * `backOffReps: 1` are targeted 6, 6, 5. Progression follows the top target and ignores the
-   * back-off, so reps still climb 6/6/5 -> 7/7/6 and the weight goes up from there. Ignored on a
-   * single-set exercise, where there is nothing to back off from.
+   * No longer applied. It used to take reps off the final working set; working sets now climb to
+   * a top set instead, which makes the last set the hardest rather than the easiest. Still
+   * accepted and stored so program files written against the old format keep importing.
    */
   backOffReps?: number
   /** Items sharing a group id form a superset and alternate set by set. */

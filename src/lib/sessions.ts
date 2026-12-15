@@ -12,15 +12,32 @@ export async function activeSession(): Promise<Session | undefined> {
   return db.sessions.where('finishedAt').equals(IN_PROGRESS).first()
 }
 
+/** How much lighter each set below the top set is, as a share of the top weight. */
+const RAMP_STEP = 0.07
+
 /**
- * The working sets for one exercise. All of them carry the same target, except that `backOff`
- * takes reps off the last one - `hitAllTargets` judges each set against its own target and
- * `targetRepsOf` reads the highest, so an uneven set of targets progresses on the top one.
+ * The working sets for one exercise, ascending to a top set.
+ *
+ * Every set at one load reads as the same number over and over, and it is not how the program is
+ * written either: the last set is the one that counts. Each set below the top is 7% lighter per
+ * step down and one rep longer, so they cost about the same and the heaviest work lands after the
+ * movement has been practised twice.
+ *
+ * Reps stop at the top of the range. A lighter set is a lighter set, not a different exercise, and
+ * a target above the range would be judged against a range it never belonged to.
+ *
+ * A step the equipment cannot make leaves that set on the top weight rather than inventing a
+ * number the machine does not have - which is why a 20 lb cable raise on a 5 lb stack still reads
+ * straight, and should. `hitAllTargets` judges each set against its own target, and `targetRepsOf`
+ * and `bestReps` read the heaviest, so progression follows the top set and nothing else.
  */
-function blankSets(count: number, weight: number, reps: number, backOff = 0): SetEntry[] {
+function blankSets(count: number, weight: number, reps: number, step: LoadStep, repCeiling: number): SetEntry[] {
   return Array.from({ length: count }, (_, i) => {
-    const target = backOff > 0 && count > 1 && i === count - 1 ? Math.max(1, reps - backOff) : reps
-    return { reps: target, weight, done: false, kind: 'work' as const, targetReps: target, targetWeight: weight }
+    const below = count - 1 - i
+    const lighter = clampToLimits(snapToGrid(weight * (1 - RAMP_STEP * below), step.step, step.anchor), step)
+    const w = below === 0 || weight <= 0 ? weight : Math.min(lighter, weight)
+    const target = Math.min(reps + below, repCeiling)
+    return { reps: target, weight: w, done: false, kind: 'work' as const, targetReps: target, targetWeight: w }
   })
 }
 
@@ -49,6 +66,16 @@ export function warmupSets(weight: number, count: number, step: LoadStep): SetEn
     out.push({ reps: pct < 0.6 ? 8 : 5, weight: w, done: false, kind: 'warmup' })
   }
   return out
+}
+
+/**
+ * One exercise's whole set list: the ramp, then the working sets. The ramp is measured against the
+ * FIRST working set rather than the top one, because the working sets already climb - warming up
+ * to the top weight would put a warm-up above the set that follows it.
+ */
+function buildSets(count: number, target: Target, step: LoadStep, repCeiling: number, warmups: number): SetEntry[] {
+  const work = blankSets(count, target.weight, target.reps, step, repCeiling)
+  return [...warmupSets(work[0]?.weight ?? 0, warmups, step), ...work]
 }
 
 export async function startEmptySession(name = 'Workout'): Promise<number> {
@@ -180,7 +207,7 @@ export async function startRoutineSession(routine: Routine, options: StartOption
       group: item.group,
       cue: item.cue,
       note: describeTarget(target, unit, readiness),
-      sets: [...warmupSets(target.weight, warmups, step), ...blankSets(sets, target.weight, target.reps, item.backOffReps)],
+      sets: buildSets(sets, target, step, Math.max(target.reps, item.reps), warmups),
     }
   })
   // Record what the read actually did here, not what its level usually means, so the finished

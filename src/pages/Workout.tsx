@@ -118,14 +118,22 @@ function ActiveWorkout({ session }: { session: Session }) {
   function updateSet(ei: number, si: number, patch: Partial<SetEntry>) {
     void save(session.entries.map((e, i) => (i === ei ? { ...e, sets: e.sets.map((s, j) => (j === si ? { ...s, ...patch } : s)) } : e)))
   }
-  /** Log a set: mark done and let untouched upcoming sets follow what you just did. */
+  /**
+   * Log a set: mark done and let untouched upcoming sets follow what you just did. They follow by
+   * the DIFFERENCE from what was asked, not by the weight itself - working sets climb to a top
+   * set, and copying one weight onto the rest would flatten the climb into the same number three
+   * times over. Correct the opener by 5 and every later set moves 5 with it, keeping its shape.
+   */
   function logSet(ei: number, si: number) {
     const e = session.entries[ei]
     const set = e.sets[si]
     const done = !set.done
+    const shift = set.weight - (set.targetWeight ?? set.weight)
     const sets = e.sets.map((s, j) => {
       if (j === si) return { ...s, done }
-      if (done && j > si && !s.done && s.kind !== 'warmup' && s.weight === (s.targetWeight ?? s.weight) && set.kind !== 'warmup') return { ...s, weight: set.weight }
+      if (done && j > si && !s.done && s.kind !== 'warmup' && s.weight === (s.targetWeight ?? s.weight) && set.kind !== 'warmup') {
+        return { ...s, weight: Math.max(0, Math.round(((s.targetWeight ?? s.weight) + shift) * 1000) / 1000) }
+      }
       return s
     })
     void save(session.entries.map((x, i) => (i === ei ? { ...x, sets } : x)))
@@ -385,7 +393,8 @@ function ActiveWorkout({ session }: { session: Session }) {
           const work = block.indices.flatMap((ei) => session.entries[ei].sets.filter((s) => s.kind !== 'warmup'))
           const done = work.filter((s) => s.done).length
           const complete = work.length > 0 && done === work.length
-          const first = session.entries[block.indices[0]].sets.filter((s) => s.kind !== 'warmup')[0]
+          // The top set, not the first: working sets climb, and a lift is what it builds to.
+          const top = session.entries[block.indices[0]].sets.filter((s) => s.kind !== 'warmup').at(-1)
           return (
             <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
@@ -393,7 +402,7 @@ function ActiveWorkout({ session }: { session: Session }) {
                 <span className="muted small">
                   {gearOf(block.indices) ? `${gearOf(block.indices)} · ` : ''}
                   {block.group ? 'Superset · ' : ''}
-                  {complete ? `Done · ${done} sets` : `${work.length} ${work.length === 1 ? 'set' : 'sets'}${first ? ` · ${first.reps} × ${formatWeight(first.weight, unit)}` : ''}${done ? ` · ${done} done` : ''}`}
+                  {complete ? `Done · ${done} sets` : `${work.length} ${work.length === 1 ? 'set' : 'sets'}${top ? ` · up to ${top.reps} × ${formatWeight(top.weight, unit)}` : ''}${done ? ` · ${done} done` : ''}`}
                 </span>
               </span>
               {complete ? (

@@ -50,14 +50,17 @@ describe('the warm-up ramp', () => {
       { name: 'Leg Press', weight: 200, increment: 10 },
       { name: 'Bench Press', weight: 80, increment: 5 },
     ])
-    expect(warm(s.entries[0])).toEqual([[30, 8], [45, 5]])
+    // Measured against the FIRST working set (52.5 and 70), not the top set the lift climbs to.
+    expect(warm(s.entries[0])).toEqual([[27.5, 8], [40, 5]])
     expect(warm(s.entries[1])).toEqual([])
-    expect(warm(s.entries[2])).toEqual([[60, 5]])
+    expect(warm(s.entries[2])).toEqual([[55, 5]])
   })
 
-  it('leaves the working sets exactly as they were', async () => {
+  it('hands over to the working sets without going above them', async () => {
     const s = await ramped([{ name: 'Back Squat', weight: 60, increment: 2.5 }])
-    expect(s.entries[0].sets.filter(noWarm).map((x) => [x.targetWeight, x.targetReps])).toEqual([[60, 8], [60, 8], [60, 8]])
+    expect(s.entries[0].sets.filter(noWarm).map((x) => [x.targetWeight, x.targetReps])).toEqual([[52.5, 8], [55, 8], [60, 8]])
+    const all = s.entries[0].sets.map((x) => x.weight)
+    expect(all).toEqual([...all].sort((a, b) => a - b))
   })
 
   it('has no ramp to build without a weight to ramp to', async () => {
@@ -73,8 +76,8 @@ describe('the warm-up ramp', () => {
   })
 })
 
-describe('back-off sets', () => {
-  async function backOffRoutine(sets = 3, reps = 6, backOffReps = 1, minReps?: number) {
+describe('working sets climb to a top set', () => {
+  async function climbRoutine(sets = 3, reps = 6, backOffReps = 1, minReps?: number) {
     const press = (await database.exercises.where('name').equals('Leg Press').first())!
     const id = await database.routines.add({
       name: 'Heavy',
@@ -84,43 +87,46 @@ describe('back-off sets', () => {
     })
     return (await database.routines.get(id))!
   }
-
-  it('takes the reps off the last set only', async () => {
-    const id = await sessions.startRoutineSession(await backOffRoutine())
+  const shapeOf = async (routine: Awaited<ReturnType<typeof climbRoutine>>) => {
+    const id = await sessions.startRoutineSession(routine)
     const s = (await database.sessions.get(id))!
-    expect(s.entries[0].sets.filter(noWarm).map((x) => x.targetReps)).toEqual([6, 6, 5])
-    expect(s.entries[0].sets.filter(noWarm).map((x) => x.reps)).toEqual([6, 6, 5])
-    expect(s.entries[0].sets.filter(noWarm).every((x) => x.targetWeight === 200)).toBe(true)
+    return s.entries[0].sets.filter(noWarm).map((x) => [x.targetWeight, x.targetReps])
+  }
+
+  it('steps each set below the top down by 7%, on the grid', async () => {
+    expect(await shapeOf(await climbRoutine())).toEqual([[170, 6], [190, 6], [200, 6]])
   })
 
-  it('leaves every set alone when there is no back-off', async () => {
-    const id = await sessions.startRoutineSession(await backOffRoutine(3, 6, 0))
-    expect((await database.sessions.get(id))!.entries[0].sets.filter(noWarm).map((x) => x.targetReps)).toEqual([6, 6, 6])
+  it('stretches the reps of the lighter sets, up to the top of the range', async () => {
+    // A 6-8 range opening at 6: the lighter sets are worth more reps, but never more than 8.
+    expect(await shapeOf(await climbRoutine(3, 8, 0, 6))).toEqual([[170, 8], [190, 7], [200, 6]])
   })
 
-  it('has nothing to back off from on a single set', async () => {
-    const id = await sessions.startRoutineSession(await backOffRoutine(1))
-    expect((await database.sessions.get(id))!.entries[0].sets.filter(noWarm).map((x) => x.targetReps)).toEqual([6])
+  it('ignores backOffReps, which the climb replaces', async () => {
+    expect(await shapeOf(await climbRoutine(3, 6, 0))).toEqual(await shapeOf(await climbRoutine(3, 6, 2)))
   })
 
-  it('counts the session as clean when the back-off set hits its own lower target', async () => {
-    const routine = await backOffRoutine(3, 8, 1, 6) // a 6-8 range, backed off by one
+  it('has nothing to climb on a single set', async () => {
+    expect(await shapeOf(await climbRoutine(1))).toEqual([[200, 6]])
+  })
+
+  it('climbs reps on the top set, and the rest follow it', async () => {
+    const routine = await climbRoutine(3, 8, 0, 6)
     const first = await sessions.startRoutineSession(routine)
     const s = (await database.sessions.get(first))!
-    expect(s.entries[0].sets.filter(noWarm).map((x) => x.targetReps)).toEqual([6, 6, 5])
     s.entries[0].sets = s.entries[0].sets.map((x) => ({ ...x, reps: x.targetReps as number, done: true }))
     await database.sessions.update(first, { entries: s.entries })
     await sessions.finishSession(first)
 
-    // Reps climb from the top target, and the back-off keeps its one-rep gap.
+    // The top set asked for 6 and got 6, so the top set asks for 7 next time - not the opening
+    // set, which did 8 only because it was lighter.
     const next = await sessions.startRoutineSession(routine)
     const n = (await database.sessions.get(next))!
-    expect(n.entries[0].sets.filter(noWarm).map((x) => x.targetReps)).toEqual([7, 7, 6])
-    expect(n.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(200)
+    expect(n.entries[0].sets.filter(noWarm).map((x) => [x.targetWeight, x.targetReps])).toEqual([[170, 8], [190, 8], [200, 7]])
   })
 
-  it('adds weight once the top target is reached, and the back-off resets with it', async () => {
-    const routine = await backOffRoutine(3, 7, 1, 6) // a 6-7 range, backed off by one
+  it('adds weight once the top set reaches the top of the range, and the climb comes with it', async () => {
+    const routine = await climbRoutine(3, 7, 0, 6) // a 6-7 range
     /** Train it exactly to target and finish, then report the next session's targets. */
     async function cleanSession() {
       const id = await sessions.startRoutineSession(routine)
@@ -130,11 +136,11 @@ describe('back-off sets', () => {
       await sessions.finishSession(id)
       return s.entries[0].sets.filter(noWarm).map((x) => [x.targetWeight, x.targetReps])
     }
-    expect(await cleanSession()).toEqual([[200, 6], [200, 6], [200, 5]])
-    // Reps climb to the top of the range first, the back-off keeping its gap.
-    expect(await cleanSession()).toEqual([[200, 7], [200, 7], [200, 6]])
-    // Only then does the weight go up, and the reps drop back to the bottom.
-    expect(await cleanSession()).toEqual([[210, 6], [210, 6], [210, 5]])
+    expect(await cleanSession()).toEqual([[170, 7], [190, 7], [200, 6]])
+    // The top set climbs to the top of the range first.
+    expect(await cleanSession()).toEqual([[170, 7], [190, 7], [200, 7]])
+    // Only then does the weight go up, reps drop back to the bottom, and the whole climb moves.
+    expect(await cleanSession()).toEqual([[180, 7], [200, 7], [210, 6]])
   })
 })
 
@@ -204,7 +210,7 @@ describe('session lifecycle', () => {
     const s = (await database.sessions.get(id))!
     expect(s.finishedAt).toBe(0)
     expect(s.entries[0].sets.filter(noWarm)).toHaveLength(3)
-    expect(s.entries[0].sets.filter(noWarm)[0]).toMatchObject({ targetWeight: 60, targetReps: 5, done: false, kind: 'work' })
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!).toMatchObject({ targetWeight: 60, targetReps: 5, done: false, kind: 'work' })
   })
 
   it('refuses to start a second session while one is active', async () => {
@@ -218,8 +224,10 @@ describe('session lifecycle', () => {
     const routine = await makeRoutine()
     const id = await sessions.startRoutineSession(routine)
     const s = (await database.sessions.get(id))!
-    let logged = 0
-    s.entries[0].sets = s.entries[0].sets.map((x) => (x.kind === 'warmup' ? x : { ...x, done: logged++ < 2 }))
+    // The last two work sets, so the top set - the one progression reads - is among them.
+    const workCount = s.entries[0].sets.filter(noWarm).length
+    let seen = 0
+    s.entries[0].sets = s.entries[0].sets.map((x) => (x.kind === 'warmup' ? x : { ...x, done: seen++ >= workCount - 2 }))
     await database.sessions.update(id, { entries: s.entries })
     await sessions.finishSession(id)
     const finished = (await database.sessions.get(id))!
@@ -228,7 +236,7 @@ describe('session lifecycle', () => {
 
     const next = await sessions.startRoutineSession(routine)
     const n = (await database.sessions.get(next))!
-    expect(n.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(62.5)
+    expect(n.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(62.5)
   })
 
   it('ignores warm-up sets when judging progression', async () => {
@@ -239,7 +247,7 @@ describe('session lifecycle', () => {
     await database.sessions.update(id, { entries: s.entries })
     await sessions.finishSession(id)
     const next = await sessions.startRoutineSession(routine)
-    expect((await database.sessions.get(next))!.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(62.5)
+    expect((await database.sessions.get(next))!.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(62.5)
   })
 
   it('repeats the weight after a missed set', async () => {
@@ -250,7 +258,7 @@ describe('session lifecycle', () => {
     await database.sessions.update(id, { entries: s.entries })
     await sessions.finishSession(id)
     const next = await sessions.startRoutineSession(routine)
-    expect((await database.sessions.get(next))!.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(60)
+    expect((await database.sessions.get(next))!.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(60)
   })
 
   it('walks a plan by cursor, with skip and jump under user control, and applies deloads', async () => {
@@ -275,7 +283,7 @@ describe('session lifecycle', () => {
     expect(next).toMatchObject({ week: 2, day: 1, index: 2, isDeload: true, label: 'Workout 1 of 1' })
     const deloadId = await sessions.startRoutineSession(routine, { plan: await plan() })
     // 62.5 after the win, then 90% rounded to a plate = 57.5
-    expect((await database.sessions.get(deloadId))!.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(57.5)
+    expect((await database.sessions.get(deloadId))!.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(57.5)
     await sessions.discardSession(deloadId)
 
     await sessions.skipPlanDay(await plan())
@@ -321,7 +329,7 @@ describe('session lifecycle', () => {
     const id = await sessions.startRoutineSession(routine, { plan: (await database.plans.get(planId))!, unit: 'kg' })
     const s = (await database.sessions.get(id))!
     expect(s.entries[0].sets.filter(noWarm)).toHaveLength(2)
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(55) // 60 x 0.9 = 54 -> 55 on 2.5 kg plates
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(55) // 60 x 0.9 = 54 -> 55 on 2.5 kg plates
   })
 
   it('suggests a starting weight from another routine when the weight is 0', async () => {
@@ -330,7 +338,7 @@ describe('session lifecycle', () => {
     await database.sessions.add({ name: 'Free', startedAt: 1, finishedAt: 2, entries: [{ exerciseId: squat, restSec: 90, increment: 2.5, sets: [{ reps: 5, weight: 80, done: true, targetReps: 5 }] }] })
     await database.routines.update(routine.id!, { items: [{ ...routine.items[0], weight: 0 }] })
     const id = await sessions.startRoutineSession((await database.routines.get(routine.id!))!, { unit: 'kg' })
-    expect((await database.sessions.get(id))!.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(80)
+    expect((await database.sessions.get(id))!.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(80)
   })
 
   it('drops 10% after two missed sessions in a row', async () => {
@@ -343,7 +351,7 @@ describe('session lifecycle', () => {
       await sessions.finishSession(id)
     }
     const next = await sessions.startRoutineSession(routine, { unit: 'kg' })
-    expect((await database.sessions.get(next))!.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(55)
+    expect((await database.sessions.get(next))!.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(55)
   })
 })
 
@@ -370,7 +378,7 @@ describe('readiness at session start', () => {
     const s = (await database.sessions.get(id))!
     expect(s.readiness).toMatchObject({ level: 'green', score: 100 })
     expect(s.entries[0].note).toBe('+2.5 kg after a clean session')
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(62.5)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(62.5)
   })
 
   it('holds a compound after a clean session when recovery is amber', async () => {
@@ -380,7 +388,7 @@ describe('readiness at session start', () => {
     const id = await sessions.startRoutineSession(routine, { unit: 'kg' })
     const s = (await database.sessions.get(id))!
     expect(s.readiness?.level).toBe('amber')
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(60)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(60)
     expect(s.entries[0].note).toBe('Held: recovery amber')
     expect(s.entries[0].sets.filter(noWarm)).toHaveLength(3)
   })
@@ -396,7 +404,7 @@ describe('readiness at session start', () => {
     const s = (await database.sessions.get(id))!
     expect(s.readiness).toMatchObject({ level: 'red', keptSets: true })
     expect(s.entries[0].sets.filter(noWarm)).toHaveLength(3)
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(60)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(60)
     expect(s.entries[0].note).toBe('Held: recovery red')
   })
 
@@ -409,7 +417,7 @@ describe('readiness at session start', () => {
     expect(s.readiness).toMatchObject({ level: 'red' })
     expect(s.readiness?.earlyDeload).toBeUndefined()
     expect(s.entries[0].sets.filter(noWarm)).toHaveLength(2)
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(60)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(60)
     await sessions.discardSession(id)
 
     await watchWeek((ago) => ({ restingHr: ago < 14 ? 64 : 55, sleepMin: ago < 14 ? 5.5 * 60 : 7.5 * 60 }))
@@ -417,7 +425,7 @@ describe('readiness at session start', () => {
     s = (await database.sessions.get(id))!
     expect(s.readiness?.earlyDeload).toBe(true)
     expect(s.entries[0].sets.filter(noWarm)).toHaveLength(2)
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(55)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(55)
     expect(s.entries[0].note).toBe('Deload to 55 kg: two red weeks')
   })
 
@@ -427,7 +435,7 @@ describe('readiness at session start', () => {
     const id = await sessions.startRoutineSession(routine, { unit: 'kg' })
     const s = (await database.sessions.get(id))!
     expect(s.readiness).toBeUndefined()
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(62.5)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(62.5)
   })
 })
 
@@ -446,7 +454,7 @@ describe('equipment limits set on the exercise', () => {
     await cleanSession(routine)
     let id = await sessions.startRoutineSession(routine, { unit: 'kg', readiness: false })
     let s = (await database.sessions.get(id))!
-    expect(s.entries[0].sets.filter(noWarm)[0].targetWeight).toBe(65)
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!.targetWeight).toBe(65)
     expect(s.entries[0].increment).toBe(5)
     expect(s.entries[0].note).toBe('+5 kg after a clean session')
     s.entries[0].sets = s.entries[0].sets.map((x) => ({ ...x, done: true }))
@@ -455,7 +463,7 @@ describe('equipment limits set on the exercise', () => {
 
     id = await sessions.startRoutineSession(routine, { unit: 'kg', readiness: false })
     s = (await database.sessions.get(id))!
-    expect(s.entries[0].sets.filter(noWarm)[0]).toMatchObject({ targetWeight: 65, targetReps: 6 })
+    expect(s.entries[0].sets.filter(noWarm).at(-1)!).toMatchObject({ targetWeight: 65, targetReps: 6 })
     expect(s.entries[0].note).toBe('Maxed out at 65 kg: reps 5 → 6')
   })
 })
@@ -504,7 +512,7 @@ describe('the same exercise twice in one routine', () => {
     const routine = await topAndBackOff()
     const first = await sessions.startRoutineSession(routine)
     const s1 = (await database.sessions.get(first))!
-    expect(shape(s1)).toEqual([[[200, 6], [200, 6], [200, 6]], [[120, 12]]])
+    expect(shape(s1)).toEqual([[[170, 6], [185, 6], [200, 6]], [[120, 12]]])
 
     s1.entries[0].sets = s1.entries[0].sets.map((x) => ({ ...x, weight: 200, reps: 6, done: true }))
     s1.entries[1].sets = s1.entries[1].sets.map((x) => ({ ...x, weight: 120, reps: 12, done: true }))
@@ -515,7 +523,7 @@ describe('the same exercise twice in one routine', () => {
     // heavier than the set above it. Each row now follows the weight it was actually trained at.
     const second = await sessions.startRoutineSession(routine)
     const [top, backOff] = shape((await database.sessions.get(second))!)
-    expect(top.every(([w]) => w === 210)).toBe(true)
+    expect(top).toEqual([[180, 6], [200, 6], [210, 6]])
     expect(backOff).toEqual([[130, 12]])
   })
 

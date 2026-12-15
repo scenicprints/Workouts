@@ -89,8 +89,22 @@ describe('loggedWeights', () => {
     })
     const sessions = [s(1, 100, [80, 80]), s(2, 300, [90, 90]), s(3, 200, [85, 0])]
     sessions[1].entries[0].sets.push({ reps: 5, weight: 40, done: true, kind: 'warmup' }, { reps: 0, weight: 95, done: false, kind: 'work' })
-    expect(loggedWeights(sessions, 7)).toEqual([90, 90, 85, 80, 80])
+    expect(loggedWeights(sessions, 7)).toEqual([90, 85, 80])
     expect(loggedWeights(sessions, 8)).toEqual([])
+  })
+
+  it('does not let the rungs of a climb speak for the grid unless they were typed', () => {
+    const climb = (weights: [weight: number, target: number][]): Session => ({
+      id: 1,
+      name: 'A',
+      startedAt: 0,
+      finishedAt: 10,
+      entries: [{ exerciseId: 7, restSec: 60, increment: 5, sets: weights.map(([weight, targetWeight]) => ({ reps: 8, weight, done: true, kind: 'work' as const, targetWeight })) }],
+    })
+    // Untouched rungs are this app's own arithmetic coming back at it: only the top set counts.
+    expect(loggedWeights([climb([[170, 170], [185, 185], [200, 200]])], 7)).toEqual([200])
+    // A weight typed over what was asked is a weight a human found on the machine.
+    expect(loggedWeights([climb([[170, 170], [180, 185], [200, 200]])], 7)).toEqual([200, 180])
   })
 })
 
