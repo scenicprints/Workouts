@@ -30,6 +30,22 @@ describe('levelOf', () => {
   })
 })
 
+describe('a sleep average says what it is made of', () => {
+  it('names the nights it has when the week is not complete', () => {
+    // Four nights at 5.5 h, three nights the watch was not worn.
+    const d = [...daily(4, () => ({ sleepMin: 5.5 * 60 })), ...daily(28, () => ({ restingHr: 55 })).slice(7)]
+    const r = assessReadiness({ daily: d, body: [], sessions: [], now })
+    expect(r.reasons.some((x) => x.includes('from the 4 nights it has'))).toBe(true)
+  })
+
+  it('says nothing about coverage when every night is there', () => {
+    const d = daily(28, () => ({ sleepMin: 5.5 * 60, restingHr: 55 }))
+    const r = assessReadiness({ daily: d, body: [], sessions: [], now })
+    expect(r.reasons.some((x) => x.includes('nights it has'))).toBe(false)
+    expect(r.reasons.some((x) => x.startsWith('Sleep averaging 5.5 h a night'))).toBe(true)
+  })
+})
+
 describe('assessReadiness', () => {
   it('is green with everything in its lane', () => {
     const r = assessReadiness({ daily: rested, body: [], sessions: [], now })

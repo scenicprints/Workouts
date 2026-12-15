@@ -98,7 +98,11 @@ function recoverySignals(daily: DailyEntry[], sessions: Session[], now: number):
   if (sleep7.length >= 4) {
     const h = avg(sleep7) / 60
     const penalty = h < 6 ? 45 : h < 6.5 ? 25 : h < 7 ? 10 : 0
-    if (penalty) out.push({ penalty, text: `Sleep averaging ${h.toFixed(1)} h a night` })
+    // Say what the average is made of. A watch left on the nightstand leaves a gap, and an
+    // average over five nights read as one over seven is the app claiming to know a night it
+    // never saw - on the strength of which it holds every weight and takes a set off everything.
+    const covered = sleep7.length >= 7 ? '' : `, from the ${sleep7.length} nights it has`
+    if (penalty) out.push({ penalty, text: `Sleep averaging ${h.toFixed(1)} h a night${covered}` })
   }
 
   const finished = sessions
