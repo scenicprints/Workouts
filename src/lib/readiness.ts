@@ -9,7 +9,9 @@ import { hitAllTargets } from './progression'
  * - Resting heart rate: 7-day average against the three weeks before. +3 nudges, +5 hurts, +8 is bad.
  * - Sleep: 7-day average. Under 7 h nudges, under 6.5 h hurts, under 6 h is bad. Needs four
  *   measured nights to count at all, and six before "bad" carries its full weight: a week the
- *   watch only half saw is capped at the middle penalty.
+ *   watch only half saw is capped at the middle penalty. If last night itself was not measured
+ *   the average is still shown but costs nothing - today's session is not gated on a night the
+ *   watch never saw.
  * - Workout heart rate: the last session's average against your usual for recent sessions. 8% over
  *   means the same work cost more.
  * - Gym results: half or more of your lifts missing their targets across the last two sessions.
@@ -101,18 +103,27 @@ function recoverySignals(daily: DailyEntry[], sessions: Session[], now: number):
   }
 
   const sleep7 = pick(week, 'sleepMin')
+  // Last night is the night today's session is actually run on, and the app cannot tell a night
+  // the watch was on the nightstand from a night that was genuinely short. Without it the average
+  // is still said out loud - he should be able to see what the app has - but it carries nothing:
+  // a seven-day average that has slid onto older nights must not hold a weight or take a set off
+  // a session on the strength of a night nothing ever measured.
+  const sawLastNight = week.some((d) => d.date > now - DAY && typeof d.sleepMin === 'number')
   if (sleep7.length >= 4) {
     const h = avg(sleep7) / 60
     const full = h < 6 ? 45 : h < 6.5 ? 25 : h < 7 ? 10 : 0
-    // 45 is the heaviest penalty here, most of the way to red on its own, and red holds every
-    // weight and takes a set off every exercise. A week the watch only half saw should not carry
-    // it: four bad nights are still four bad nights, so the signal stands, but it is capped at
-    // the middle penalty until six of the seven are actually measured. Say so either way - an
-    // average over five nights read as one over seven is a night the app never saw.
-    const penalty = sleep7.length >= SLEEP_FULL_WEEK ? full : Math.min(full, 25)
     const covered = sleep7.length >= 7 ? '' : `, from the ${sleep7.length} nights it has`
-    const lightened = penalty < full ? ', counted lighter than a full week' : ''
-    if (penalty) out.push({ penalty, text: `Sleep averaging ${h.toFixed(1)} h a night${covered}${lightened}` })
+    if (!sawLastNight) {
+      if (full) out.push({ penalty: 0, text: `Sleep averaging ${h.toFixed(1)} h a night${covered}, but last night was not measured, so it counts for nothing today` })
+    } else {
+      // 45 is the heaviest penalty here, most of the way to red on its own, and red holds every
+      // weight and takes a set off every exercise. A week the watch only half saw should not carry
+      // it: four bad nights are still four bad nights, so the signal stands, but it is capped at
+      // the middle penalty until six of the seven are actually measured.
+      const penalty = sleep7.length >= SLEEP_FULL_WEEK ? full : Math.min(full, 25)
+      const lightened = penalty < full ? ', counted lighter than a full week' : ''
+      if (penalty) out.push({ penalty, text: `Sleep averaging ${h.toFixed(1)} h a night${covered}${lightened}` })
+    }
   }
 
   const finished = sessions

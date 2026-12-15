@@ -30,6 +30,28 @@ describe('levelOf', () => {
   })
 })
 
+describe('sleep the watch did not see last night', () => {
+  // Six nights at 5.5 h is the heaviest sleep penalty there is - 45 points, most of the way to red
+  // on its own. The night today's session is actually run on has to be one of them.
+  const nights = (f: (ago: number) => boolean) => daily(28, (ago) => ({ restingHr: ago < 7 ? 58 : 55, sleepMin: f(ago) ? 5.5 * 60 : undefined }))
+
+  it('says what the average is and takes nothing off for it', () => {
+    const r = assessReadiness({ daily: nights((ago) => ago >= 1 && ago < 7), body: [], sessions: [], now })
+    expect(r.score).toBe(88)
+    expect(r.level).toBe('green')
+    expect(r.rules.dropSet).toBe(false)
+    expect(r.rules.increaseCompounds).toBe(true)
+    expect(r.reasons.some((x) => x.includes('5.5 h a night, from the 6 nights it has, but last night was not measured, so it counts for nothing today'))).toBe(true)
+  })
+
+  it('costs the full penalty once last night is one of the nights', () => {
+    const r = assessReadiness({ daily: nights((ago) => ago < 6), body: [], sessions: [], now })
+    expect(r.score).toBe(43)
+    expect(r.level).toBe('red')
+    expect(r.reasons.some((x) => x.includes('last night was not measured'))).toBe(false)
+  })
+})
+
 describe('a half-measured week of sleep is capped', () => {
   // Resting heart rate 3 over baseline on its own is a 12-point nudge. Paired with a bad sleep
   // average it used to tip into red whether the week was fully measured or not.
