@@ -15,6 +15,7 @@ import { closePad, openPad } from '../lib/pad'
 import { PlateCalculator } from '../components/PlateCalculator'
 import { EquipmentSheet } from '../components/EquipmentSheet'
 import { onSessionFinished } from '../lib/health'
+import { readinessEffect } from '../lib/readiness'
 import { groupEntries, interleaveSets, newGroupId } from '../lib/superset'
 import { cardioFields, cardioForMinutes, distanceUnit, entryHasWork, entryUnfinished, isCardio, newCardioEntry, speedAndDistance, speedUnit, summarizeCardio, type CardioLog } from '../lib/cardio'
 import { vitalsFor } from '../lib/health'
@@ -102,6 +103,7 @@ function ActiveWorkout({ session }: { session: Session }) {
   const [linking, setLinking] = useState<number | null>(null)
   const [open, setOpen] = useState(() => firstUnfinished(session))
   const [now, setNow] = useState(() => Date.now())
+  const [whyReady, setWhyReady] = useState(false)
   const history = useLiveQuery(() => db.sessions.filter((s) => !!s.finishedAt).toArray(), []) ?? NO_SESSIONS
   const gearById = useLiveQuery(async () => new Map((await db.gear.toArray()).map((g) => [g.id!, g])), [])
 
@@ -300,7 +302,10 @@ function ActiveWorkout({ session }: { session: Session }) {
             {session.readiness ? (
               <>
                 <span className="session-head__dot" />
-                <span title={session.readiness.reasons.join('\n')}>{session.readiness.earlyDeload ? 'Early deload' : `Readiness ${session.readiness.level}`}</span>
+                <button type="button" className={`readiness readiness--${session.readiness.level}`} onClick={() => setWhyReady((v) => !v)} aria-expanded={whyReady}>
+                  {session.readiness.earlyDeload ? 'Early deload' : `Readiness ${session.readiness.level}`}
+                  <ChevronDown size={13} className={whyReady ? 'is-open' : undefined} />
+                </button>
               </>
             ) : null}
           </div>
@@ -312,6 +317,27 @@ function ActiveWorkout({ session }: { session: Session }) {
       <div className="session-progress" aria-hidden="true">
         <div style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
       </div>
+
+      {whyReady && session.readiness ? (
+        <div className="card">
+          <div className="card__title">
+            Readiness {session.readiness.level} · {session.readiness.score}/100
+          </div>
+          <p className="small muted">Today: {readinessEffect(session.readiness)}.</p>
+          {session.readiness.reasons.length ? (
+            <ul className="small reasons">
+              {session.readiness.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="small muted">Nothing is holding you back today.</p>
+          )}
+          <p className="small muted">
+            Read from your watch, your weigh-ins and your own results. Fix what it names and the next session lifts the hold; to train through it anyway, add the set back with “+ Add set” and type the weight you want.
+          </p>
+        </div>
+      ) : null}
 
       {session.entries.length === 0 ? <div className="empty">Add an exercise to get going.</div> : null}
 
@@ -366,7 +392,7 @@ function ActiveWorkout({ session }: { session: Session }) {
                 <span className="muted small">
                   {gearOf(block.indices) ? `${gearOf(block.indices)} · ` : ''}
                   {block.group ? 'Superset · ' : ''}
-                  {complete ? `Done · ${done} sets` : `${work.length} sets${first ? ` · ${first.reps} × ${formatWeight(first.weight, unit)}` : ''}${done ? ` · ${done} done` : ''}`}
+                  {complete ? `Done · ${done} sets` : `${work.length} ${work.length === 1 ? 'set' : 'sets'}${first ? ` · ${first.reps} × ${formatWeight(first.weight, unit)}` : ''}${done ? ` · ${done} done` : ''}`}
                 </span>
               </span>
               {complete ? (
