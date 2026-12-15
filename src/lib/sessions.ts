@@ -150,7 +150,11 @@ export async function startRoutineSession(routine: Routine, options: StartOption
       sets: blankSets(sets, target.weight, target.reps, item.backOffReps),
     }
   })
-  const stored: SessionReadiness | undefined = readiness ? { level: readiness.level, score: readiness.score, reasons: readiness.reasons, earlyDeload: earlyDeload || undefined } : undefined
+  // Record what the read actually did here, not what its level usually means, so the finished
+  // session still describes itself correctly months later.
+  const stored: SessionReadiness | undefined = readiness
+    ? { level: readiness.level, score: readiness.score, reasons: readiness.reasons, earlyDeload: earlyDeload || undefined, keptSets: readiness.level === 'red' && !dropSet ? true : undefined }
+    : undefined
   return (await db.sessions.add({
     name: routine.name,
     startedAt: Date.now(),

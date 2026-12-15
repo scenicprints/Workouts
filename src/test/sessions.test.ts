@@ -337,6 +337,21 @@ describe('readiness at session start', () => {
     expect(s.entries[0].sets).toHaveLength(3)
   })
 
+  it('keeps every set when red while cutting, and still holds the weight', async () => {
+    const routine = await makeRoutine()
+    await cleanSession(routine)
+    await watchWeek((ago) => ({ restingHr: ago < 7 ? 64 : 55, sleepMin: ago < 7 ? 5.5 * 60 : 7.5 * 60 }))
+    // Weigh-ins trending down 0.6% a week: the body trend reads this as a cut.
+    const now = Date.now()
+    await database.body.bulkPut(Array.from({ length: 14 }, (_, ago) => ({ date: now - ago * DAY - 1000, weight: ago < 7 ? 100 : 100.6 })))
+    const id = await sessions.startRoutineSession(routine, { unit: 'kg' })
+    const s = (await database.sessions.get(id))!
+    expect(s.readiness).toMatchObject({ level: 'red', keptSets: true })
+    expect(s.entries[0].sets).toHaveLength(3)
+    expect(s.entries[0].sets[0].targetWeight).toBe(60)
+    expect(s.entries[0].note).toBe('Held: recovery red')
+  })
+
   it('drops a set when red, and deloads after two red weeks', async () => {
     const routine = await makeRoutine()
     await cleanSession(routine)

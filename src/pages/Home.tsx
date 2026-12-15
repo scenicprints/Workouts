@@ -119,7 +119,7 @@ export function Home() {
               </div>
               {readiness ? (
                 <div className="hero__meta">
-                  Readiness {readiness.level} {readiness.score} · {readinessEffect({ ...readiness, earlyDeload: readiness.rules.deload && !next.isDeload })}
+                  Readiness {readiness.level} {readiness.score} · {readinessEffect({ ...readiness, earlyDeload: readiness.rules.deload && !next.isDeload, keptSets: !readiness.rules.dropSet })}
                 </div>
               ) : null}
             </div>

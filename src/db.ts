@@ -159,6 +159,8 @@ export interface SessionReadiness {
   reasons: string[]
   /** True when this session was made a deload by readiness rather than by the plan's schedule. */
   earlyDeload?: boolean
+  /** True when the read held the weights but left every set in place (a red read on a cut). */
+  keptSets?: boolean
 }
 
 export interface Session {

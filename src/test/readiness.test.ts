@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BodyEntry, DailyEntry, Session, SessionEntry } from '../db'
-import { assessReadiness, bodyTrend, canAssess, levelOf } from '../lib/readiness'
+import { assessReadiness, bodyTrend, canAssess, levelOf, readinessEffect } from '../lib/readiness'
 
 const DAY = 86400000
 const now = new Date(2026, 10, 23, 12).getTime()
@@ -126,6 +126,27 @@ describe('assessReadiness', () => {
   it('notices steps halving', () => {
     const d = daily(28, (ago) => ({ restingHr: 55, sleepMin: 7.5 * 60, steps: ago < 7 ? 3000 : 9000 }))
     expect(assessReadiness({ daily: d, body: [], sessions: [], now }).reasons[0]).toMatch(/half your usual/)
+  })
+  it('keeps every set on a red read while cutting, and still holds the loads', () => {
+    // Sleep in the ground for a full week plus a raised resting heart rate: red on any reading.
+    const d = daily(28, (ago) => ({ restingHr: ago < 7 ? 61 : 55, sleepMin: 5.5 * 60 }))
+    const cut = body(14, (ago) => ({ weight: ago < 7 ? 220 : 221.4 }))
+    const r = assessReadiness({ daily: d, body: cut, sessions: [], now })
+    expect(r.level).toBe('red')
+    expect(r.rules.cutting).toBe(true)
+    expect(r.rules.dropSet).toBe(false)
+    expect(r.rules.increaseCompounds).toBe(false)
+    expect(r.rules.increaseAccessories).toBe(false)
+    expect(readinessEffect({ ...r, keptSets: !r.rules.dropSet })).toBe('nothing goes up, every set stays')
+  })
+  it('still drops a set on a red read when the scale is flat', () => {
+    const d = daily(28, (ago) => ({ restingHr: ago < 7 ? 61 : 55, sleepMin: 5.5 * 60 }))
+    const flat = body(14, () => ({ weight: 220 }))
+    const r = assessReadiness({ daily: d, body: flat, sessions: [], now })
+    expect(r.level).toBe('red')
+    expect(r.rules.cutting).toBe(false)
+    expect(r.rules.dropSet).toBe(true)
+    expect(readinessEffect(r)).toBe('nothing goes up, one set fewer')
   })
   it('holds compounds on a fast cut even when green', () => {
     const b = body(14, (ago) => ({ weight: ago < 7 ? 220 : 224 }))

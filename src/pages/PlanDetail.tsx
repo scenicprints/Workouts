@@ -134,7 +134,7 @@ export function PlanDetail() {
         )}
       </div>
 
-      {readiness ? <ReadinessCard readiness={{ ...readiness, earlyDeload: readiness.rules.deload && !pos.isDeload }} title="Readiness for the next session" /> : null}
+      {readiness ? <ReadinessCard readiness={{ ...readiness, earlyDeload: readiness.rules.deload && !pos.isDeload, keptSets: !readiness.rules.dropSet }} title="Readiness for the next session" /> : null}
 
       {health?.enough || health?.food ? (
         <div className="card">

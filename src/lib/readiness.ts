@@ -19,12 +19,14 @@ import { hitAllTargets } from './progression'
  * rate 5 over, sleep under 6.5 h, most lifts missed) is amber on its own; two together are red.
  * - Green: everything progresses.
  * - Amber: compound loads hold even after a clean session; reps still climb, accessories still go up.
- * - Red: nothing goes up, one set fewer on everything.
+ * - Red: nothing goes up, one set fewer on everything - unless the body trend says you are
+ *   cutting, when the sets stay and only the loads are held.
  * - Red this week and last week: this session becomes a deload (90%, one set fewer).
  *
  * Body trend (the cut gate), from the scale
  * - Bodyweight down 0.25%+ a week: you are cutting. Stalls are judged by whether reps fall, not
- *   whether they rise, because holding a weight in a deficit is a win.
+ *   whether they rise, because holding a weight in a deficit is a win, and a red read holds the
+ *   loads without taking a set off.
  * - Bodyweight down more than 1% a week, or lean mass down 1.5%+ over the month: compound loads
  *   hold until it settles, and the read says to eat.
  * - Protein under 0.8 g per lb of lean mass (0.7 g per lb of bodyweight when lean mass is unknown)
@@ -208,7 +210,7 @@ export function bodyTrend(body: BodyEntry[], daily: DailyEntry[], unit: Unit = '
 }
 
 /** What a level does to today's targets, in one short clause. */
-export function readinessEffect(r: { level: ReadinessLevel; earlyDeload?: boolean }): string {
+export function readinessEffect(r: { level: ReadinessLevel; earlyDeload?: boolean; keptSets?: boolean }): string {
   if (r.earlyDeload) return 'deload: two red weeks'
   switch (r.level) {
     case 'green':
@@ -216,7 +218,7 @@ export function readinessEffect(r: { level: ReadinessLevel; earlyDeload?: boolea
     case 'amber':
       return 'compound loads hold'
     case 'red':
-      return 'nothing goes up, one set fewer'
+      return r.keptSets ? 'nothing goes up, every set stays' : 'nothing goes up, one set fewer'
   }
 }
 
@@ -243,7 +245,10 @@ export function assessReadiness(input: ReadinessInput): Readiness {
     increaseCompounds: level === 'green' && !trend.freezeCompounds,
     increaseAccessories: level !== 'red',
     climbReps: level !== 'red',
-    dropSet: level === 'red',
+    // On a cut, volume is the thing that holds onto muscle: a deficit already takes the surplus
+    // away, so taking the sets away too removes the stimulus the diet most needs defending. A red
+    // read still stops everything going up - the load is held, the work is not.
+    dropSet: level === 'red' && !trend.cutting,
     deload: level === 'red' && lastWeekRed,
     cutting: trend.cutting,
   }
