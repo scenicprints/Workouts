@@ -234,6 +234,10 @@ export function latestEntryFor(sessions: Session[], exerciseId: number, routineI
  * A starting weight for an exercise the routine leaves at 0, from anything logged for it before
  * (any routine). Same rep target as last time: reuse that weight. Otherwise 90% of the weight the
  * best recent set predicts for the target reps, rounded to a plate. Undefined with no history.
+ *
+ * The 10% haircut is there because an estimate carried into an unfamiliar rep range should err
+ * light, but it must not undo the estimate itself: asking for FEWER reps than he already managed
+ * at a weight cannot mean less weight, so his own load is the floor in that direction.
  */
 export function suggestStartingWeight(sessions: Session[], exerciseId: number, reps: number, unit: Unit): number | undefined {
   const [latest] = recentEntriesFor(sessions, exerciseId, undefined, 1)
@@ -244,7 +248,8 @@ export function suggestStartingWeight(sessions: Session[], exerciseId: number, r
   if ((targetRepsOf(latest) ?? heaviest.reps) === reps) return heaviest.weight
   const best = Math.max(...done.map((s) => estimate1RM(s.weight, s.reps)))
   const atReps = reps <= 1 ? best : best / (1 + reps / 30)
-  const suggested = roundToPlate(atReps * 0.9, unit)
+  let suggested = roundToPlate(atReps * 0.9, unit)
+  if (reps <= heaviest.reps) suggested = Math.max(suggested, heaviest.weight)
   return suggested > 0 ? suggested : undefined
 }
 

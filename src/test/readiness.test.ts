@@ -30,6 +30,53 @@ describe('levelOf', () => {
   })
 })
 
+describe('a half-measured week of sleep is capped', () => {
+  // Resting heart rate 3 over baseline on its own is a 12-point nudge. Paired with a bad sleep
+  // average it used to tip into red whether the week was fully measured or not.
+  const withNights = (nights: number) => daily(28, (ago) => ({ restingHr: ago < 7 ? 58 : 55, sleepMin: ago < nights ? 5.5 * 60 : undefined }))
+
+  it('four measured nights cannot land the full penalty', () => {
+    const r = assessReadiness({ daily: withNights(4), body: [], sessions: [], now })
+    expect(r.score).toBe(63)
+    expect(r.level).toBe('amber')
+    expect(r.rules.dropSet).toBe(false)
+    expect(r.reasons.some((x) => x.includes('from the 4 nights it has, counted lighter than a full week'))).toBe(true)
+  })
+
+  it('six measured nights do', () => {
+    const r = assessReadiness({ daily: withNights(6), body: [], sessions: [], now })
+    expect(r.score).toBe(43)
+    expect(r.level).toBe('red')
+    expect(r.rules.dropSet).toBe(true)
+    expect(r.reasons.some((x) => x.includes('counted lighter'))).toBe(false)
+  })
+
+  it('a thin week that was never going to be heavy reads the same', () => {
+    // 6.3 h is the middle penalty already, so the cap takes nothing off it.
+    const d = daily(28, (ago) => ({ restingHr: 55, sleepMin: ago < 4 ? 6.3 * 60 : undefined }))
+    const r = assessReadiness({ daily: d, body: [], sessions: [], now })
+    expect(r.score).toBe(75)
+    expect(r.reasons.some((x) => x.includes('counted lighter'))).toBe(false)
+    expect(r.reasons.some((x) => x.includes('from the 4 nights it has'))).toBe(true)
+  })
+})
+
+describe('a sleep average says what it is made of', () => {
+  it('names the nights it has when the week is not complete', () => {
+    // Four nights at 5.5 h, three nights the watch was not worn.
+    const d = [...daily(4, () => ({ sleepMin: 5.5 * 60 })), ...daily(28, () => ({ restingHr: 55 })).slice(7)]
+    const r = assessReadiness({ daily: d, body: [], sessions: [], now })
+    expect(r.reasons.some((x) => x.includes('from the 4 nights it has'))).toBe(true)
+  })
+
+  it('says nothing about coverage when every night is there', () => {
+    const d = daily(28, () => ({ sleepMin: 5.5 * 60, restingHr: 55 }))
+    const r = assessReadiness({ daily: d, body: [], sessions: [], now })
+    expect(r.reasons.some((x) => x.includes('nights it has'))).toBe(false)
+    expect(r.reasons.some((x) => x.startsWith('Sleep averaging 5.5 h a night'))).toBe(true)
+  })
+})
+
 describe('assessReadiness', () => {
   it('is green with everything in its lane', () => {
     const r = assessReadiness({ daily: rested, body: [], sessions: [], now })

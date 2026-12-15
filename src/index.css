@@ -673,6 +673,40 @@ textarea:focus {
   border-radius: 50%;
   background: var(--muted);
 }
+/* The readiness read is a button, not a tooltip: a phone has no hover, and a red read
+   quietly holds every weight and takes a set off everything, so the why has to be reachable. */
+.readiness {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 1px dotted currentColor;
+}
+.readiness--amber {
+  color: var(--warn);
+}
+.readiness--red {
+  color: var(--bad);
+}
+.readiness svg {
+  transition: transform 0.15s ease;
+}
+.readiness svg.is-open {
+  transform: rotate(180deg);
+}
+.reasons {
+  margin: 8px 0;
+  padding-left: 18px;
+  color: var(--text);
+}
+.reasons li {
+  margin: 3px 0;
+}
 .session-progress {
   height: 2px;
   background: var(--line-strong);

@@ -19,6 +19,25 @@ const HealthConnect = registerPlugin<HealthConnectPlugin>('HealthConnect')
 
 export const isNativeApp = (): boolean => Capacitor.isNativePlatform()
 
+/**
+ * One day's health row, keeping anything already stored that this read did not return.
+ *
+ * Health Connect is re-read for the last two days on every sync, and a re-read can come back
+ * thinner than the first: steps from the phone and no sleep, because the watch was not worn or
+ * its records went somewhere else. Replacing the row wholesale would drop a reading the app had,
+ * and a night dropped that way is indistinguishable downstream from a night never slept.
+ */
+export function mergeDaily(existing: DailyEntry | undefined, fresh: Partial<DailyEntry> & { date: number }): DailyEntry {
+  return {
+    date: fresh.date,
+    steps: fresh.steps ?? existing?.steps,
+    sleepMin: fresh.sleepMin ?? existing?.sleepMin,
+    restingHr: fresh.restingHr ?? existing?.restingHr,
+    kcal: fresh.kcal ?? existing?.kcal,
+    protein: fresh.protein ?? existing?.protein,
+  }
+}
+
 export interface HealthPrefs {
   enabled: boolean
   body: boolean
@@ -120,9 +139,16 @@ export async function syncHealth(options: { full?: boolean } = {}): Promise<Heal
   if (prefs.daily) {
     const since = lastSync ? lastSync - 2 * DAY : now - 90 * DAY
     const { days } = await HealthConnect.readDaily({ since })
-    const rows: DailyEntry[] = days
-      .filter((d) => d.steps !== undefined || d.sleepMin !== undefined || d.restingHr !== undefined || d.kcal !== undefined || d.protein !== undefined)
-      .map((d) => ({ date: dayStart(d.date), steps: d.steps, sleepMin: d.sleepMin, restingHr: d.restingHr, kcal: d.kcal, protein: d.protein }))
+    const fresh = days.filter((d) => d.steps !== undefined || d.sleepMin !== undefined || d.restingHr !== undefined || d.kcal !== undefined || d.protein !== undefined)
+    // Every sync re-reads the last two days, and a re-read can come back with only some of what
+    // the day had: steps from the phone and no sleep, because the watch was not worn or its
+    // records went elsewhere. Writing that row whole would erase a reading already stored, and a
+    // night erased this way reads downstream as a night that never happened. Merge, like body.
+    const rows: DailyEntry[] = []
+    for (const d of fresh) {
+      const date = dayStart(d.date)
+      rows.push(mergeDaily(await db.daily.get(date), { ...d, date }))
+    }
     if (rows.length) await db.daily.bulkPut(rows)
     report.daily = rows.length
   }
