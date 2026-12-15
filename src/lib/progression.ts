@@ -58,17 +58,32 @@ export function overshot(sets: SetEntry[], margin = 2): boolean {
   return done.every((s) => s.reps >= (s.targetReps as number) + margin)
 }
 
-/** The most reps on any completed work set, or 0 when nothing was completed. */
-export function bestReps(sets: SetEntry[]): number {
+/**
+ * The set an exercise is judged on: the heaviest completed work set, and among equally heavy ones
+ * the best of them. Working sets ascend to a top set, so the lightest set of the lift is also the
+ * one carrying the most reps - reading "the best set" as the most reps anywhere would let a long
+ * opening set cover for a top set that was missed. With straight sets every weight is the same
+ * and this is the most reps, exactly as it was.
+ */
+function topSet(sets: SetEntry[]): SetEntry | undefined {
   const done = sets.filter((s) => s.done && s.kind !== 'warmup')
-  return done.length ? Math.max(...done.map((s) => s.reps)) : 0
+  if (done.length === 0) return undefined
+  const heaviest = Math.max(...done.map((s) => s.weight))
+  return done.filter((s) => s.weight === heaviest).reduce((a, s) => (s.reps > a.reps ? s : a))
 }
 
-/** The rep target the last session was working to (the highest target among its work sets). */
+/** The reps on the top set, or 0 when nothing was completed. */
+export function bestReps(sets: SetEntry[]): number {
+  return topSet(sets)?.reps ?? 0
+}
+
+/** The rep target the last session was working to: the target of its heaviest work set. */
 export function targetRepsOf(entry: SessionEntry | undefined): number | undefined {
   if (!entry) return undefined
-  const targets = entry.sets.filter((s) => s.kind !== 'warmup' && s.targetReps !== undefined).map((s) => s.targetReps as number)
-  return targets.length ? Math.max(...targets) : undefined
+  const work = entry.sets.filter((s) => s.kind !== 'warmup' && s.targetReps !== undefined)
+  if (work.length === 0) return undefined
+  const heaviest = Math.max(...work.map((s) => s.targetWeight ?? 0))
+  return Math.max(...work.filter((s) => (s.targetWeight ?? 0) === heaviest).map((s) => s.targetReps as number))
 }
 
 /** True when the item uses a rep range (double progression) rather than a fixed rep target. */

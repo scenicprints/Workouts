@@ -34,10 +34,17 @@ function onGrid(weight: number, anchor: number, step: number): boolean {
 }
 
 /**
- * Every weight (> 0) logged on a completed work set for an exercise, newest session first. Pass
- * several ids to pool the exercises done on one piece of equipment: they share its grid, so a
- * pushdown and a face pull on the same cable stack teach the step together. The first id's weights
- * come first within a session so the anchor stays with the exercise being planned.
+ * The weights that can speak for what this equipment offers, newest session first. Pass several
+ * ids to pool the exercises done on one piece of equipment: they share its grid, so a pushdown
+ * and a face pull on the same cable stack teach the step together. The first id's weights come
+ * first within a session so the anchor stays with the exercise being planned.
+ *
+ * Not every logged weight is evidence. Working sets climb to a top set, and the rungs below it
+ * were derived from that top weight using the grid this module already believed in - asking them
+ * what the grid is only hears the answer back. Two rungs of a climb that the user never touched
+ * can agree on a step the machine does not have. So a set teaches the grid when it was the top
+ * set, or when the weight was typed over what was asked: both are weights a human chose on a real
+ * machine. The top set goes first, because it is the best anchor there is.
  */
 export function loggedWeights(sessions: Session[], exerciseId: number | number[]): number[] {
   const ids = Array.isArray(exerciseId) ? exerciseId : [exerciseId]
@@ -46,7 +53,11 @@ export function loggedWeights(sessions: Session[], exerciseId: number | number[]
     for (const id of ids) {
       for (const e of s.entries) {
         if (e.exerciseId !== id) continue
-        for (const set of e.sets) if (set.done && set.kind !== 'warmup' && set.weight > 0) out.push(set.weight)
+        const work = e.sets.filter((x) => x.done && x.kind !== 'warmup' && x.weight > 0)
+        if (work.length === 0) continue
+        const heaviest = Math.max(...work.map((x) => x.weight))
+        out.push(heaviest)
+        for (const x of work) if (x.weight !== heaviest && x.weight !== (x.targetWeight ?? x.weight)) out.push(x.weight)
       }
     }
   }
