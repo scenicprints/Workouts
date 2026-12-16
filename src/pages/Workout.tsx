@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronDown, Link2, MoreHorizontal } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Link2, MoreHorizontal } from 'lucide-react'
 import { db, type Exercise, type Gear, type Session, type SessionEntry, type SetEntry, type Unit } from '../db'
 import { useDefaultRest, useExerciseMap, useRestTimerEnabled, useUnit } from '../hooks/useSettings'
 import { restTimer } from '../hooks/useRestTimer'
@@ -21,6 +21,9 @@ import { cardioFields, cardioForMinutes, distanceUnit, entryHasWork, entryUnfini
 import { vitalsFor } from '../lib/health'
 
 const NO_SESSIONS: Session[] = []
+
+/** `open` holds the entry showing its sets. This value means every card is shut. */
+const COLLAPSED = -1
 
 export function Workout() {
   // null = no active session, undefined = still loading
@@ -101,6 +104,7 @@ function ActiveWorkout({ session }: { session: Session }) {
   const exercises = useExerciseMap()
   const [picking, setPicking] = useState<'add' | number | null>(null)
   const [linking, setLinking] = useState<number | null>(null)
+  // The entry whose sets are showing, or COLLAPSED for none: one card at a time, or none at all.
   const [open, setOpen] = useState(() => firstUnfinished(session))
   const [now, setNow] = useState(() => Date.now())
   const [whyReady, setWhyReady] = useState(false)
@@ -165,7 +169,7 @@ function ActiveWorkout({ session }: { session: Session }) {
   }
   function removeExercise(ei: number) {
     void save(session.entries.filter((_, i) => i !== ei))
-    setOpen((o) => Math.max(0, Math.min(o, session.entries.length - 2)))
+    setOpen((o) => (o === COLLAPSED ? o : Math.max(0, Math.min(o, session.entries.length - 2))))
   }
   function setRest(ei: number, restSec: number) {
     void save(session.entries.map((e, i) => (i === ei ? { ...e, restSec } : e)))
@@ -294,6 +298,7 @@ function ActiveWorkout({ session }: { session: Session }) {
     onSwap: () => setPicking(ei),
     onSuperset: () => setLinking(ei),
     onUnlink: session.entries[ei].group ? () => unlinkSuperset(ei) : undefined,
+    onCollapse: () => setOpen(COLLAPSED),
   })
 
   return (
@@ -356,7 +361,7 @@ function ActiveWorkout({ session }: { session: Session }) {
         const cardioEntry = !block.group ? session.entries[block.indices[0]].cardio : undefined
         if (!isOpen && cardioEntry) {
           return (
-            <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+            <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} aria-expanded={false} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                 <span className="exercise__title">{name(block.indices[0])}</span>
                 <span className="muted small">Cardio · {cardioEntry.done ? `Done · ${summarizeCardio(cardioEntry, unit)}` : `${cardioEntry.targetMinutes ?? cardioEntry.minutes} min`}</span>
@@ -386,6 +391,7 @@ function ActiveWorkout({ session }: { session: Session }) {
               onLog={() => void logCardio(ei)}
               onSwap={() => setPicking(ei)}
               onRemove={() => removeExercise(ei)}
+              onCollapse={() => setOpen(COLLAPSED)}
             />
           )
         }
@@ -396,7 +402,7 @@ function ActiveWorkout({ session }: { session: Session }) {
           // The top set, not the first: working sets climb, and a lift is what it builds to.
           const top = session.entries[block.indices[0]].sets.filter((s) => s.kind !== 'warmup').at(-1)
           return (
-            <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
+            <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} aria-expanded={false} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                 <span className="exercise__title">{block.indices.map(name).join(' + ')}</span>
                 <span className="muted small">
@@ -489,6 +495,8 @@ interface PanelProps {
   onSwap: () => void
   onSuperset: () => void
   onUnlink?: () => void
+  /** Shut this card without having to open another one. */
+  onCollapse: () => void
 }
 
 /** Labels for each set (W1, W2, 1, 2…) and the matching set from last time. */
@@ -573,6 +581,15 @@ function plateStart(p: PanelProps, si: number): number {
   return s?.weight || s?.targetWeight || p.previous?.sets.filter((x) => x.kind !== 'warmup').at(-1)?.weight || 0
 }
 
+/** The counterpart to the chevron on a shut card: tap to put this one away. */
+function CollapseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="btn btn--icon" onClick={onClick} aria-label="Collapse" aria-expanded={true}>
+      <ChevronUp size={20} />
+    </button>
+  )
+}
+
 function ExerciseMenu({ p, open, onToggle, onPlates, onEquipment }: { p: PanelProps; open: boolean; onToggle: () => void; onPlates: () => void; onEquipment: () => void }) {
   return (
     <>
@@ -639,7 +656,10 @@ function ExercisePanel(p: PanelProps) {
           {p.entry.note ? <span className="small" style={{ display: 'block' }}>{p.entry.note}</span> : null}
           {p.entry.cue ? <span className="exercise__cue">{p.entry.cue}</span> : null}
         </div>
-        <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => !m)} onPlates={() => setPlates(plateStart(p, nextUp === -1 ? p.entry.sets.length - 1 : nextUp))} onEquipment={() => setEquip(true)} />
+        <div style={{ display: 'flex', flexShrink: 0 }}>
+          <CollapseButton onClick={p.onCollapse} />
+          <ExerciseMenu p={p} open={false} onToggle={() => setMenu((m) => !m)} onPlates={() => setPlates(plateStart(p, nextUp === -1 ? p.entry.sets.length - 1 : nextUp))} onEquipment={() => setEquip(true)} />
+        </div>
       </div>
       {menu ? <ExerciseMenu p={p} open onToggle={() => setMenu(false)} onPlates={() => setPlates(plateStart(p, nextUp === -1 ? p.entry.sets.length - 1 : nextUp))} onEquipment={() => setEquip(true)} /> : null}
       {equip && p.exercise ? <EquipmentSheet exercise={p.exercise} unit={p.unit} onClose={() => setEquip(false)} /> : null}
@@ -677,8 +697,11 @@ function SupersetPanel({ panels, names }: { panels: PanelProps[]; names: string[
   const order = interleaveSets(panels.map((p) => p.entry.sets.length))
   return (
     <div className="card card--exercise">
-      <div className="section--eyebrow section" style={{ marginBottom: 8 }}>
-        Superset
+      <div className="exercise__head" style={{ marginBottom: 8, alignItems: 'center' }}>
+        <div className="section--eyebrow section" style={{ marginBottom: 0 }}>
+          Superset
+        </div>
+        <CollapseButton onClick={panels[0].onCollapse} />
       </div>
       {panels.map((p, i) => (
         <div key={i} className="exercise__head" style={{ marginBottom: 6 }}>
@@ -735,7 +758,7 @@ function clock(ms: number): string {
  * One cardio block: an optional timer, then time, distance, speed and incline (or level), and heart
  * rate and calories, which the watch fills in for the timed stretch when it can.
  */
-function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onLog, onSwap, onRemove }: { log: CardioLog; exercise: Exercise | undefined; exerciseId: number; note?: string; cue?: string; unit: Unit; onUpdate: (patch: Partial<CardioLog>) => void; onLog: () => void; onSwap: () => void; onRemove: () => void }) {
+function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onLog, onSwap, onRemove, onCollapse }: { log: CardioLog; exercise: Exercise | undefined; exerciseId: number; note?: string; cue?: string; unit: Unit; onUpdate: (patch: Partial<CardioLog>) => void; onLog: () => void; onSwap: () => void; onRemove: () => void; onCollapse: () => void }) {
   const [menu, setMenu] = useState(false)
   const running = !!log.startedAt && !log.endedAt && !log.done
   const [now, setNow] = useState(() => Date.now())
@@ -767,9 +790,12 @@ function CardioPanel({ log, exercise, exerciseId, note, cue, unit, onUpdate, onL
           {note ? <span className="small" style={{ display: 'block' }}>{note}</span> : null}
           {cue ? <span className="exercise__cue">{cue}</span> : null}
         </div>
-        <button type="button" className="btn btn--icon" onClick={() => setMenu((m) => !m)} aria-label="Cardio options" aria-expanded={menu}>
-          <MoreHorizontal size={20} />
-        </button>
+        <div style={{ display: 'flex', flexShrink: 0 }}>
+          <CollapseButton onClick={onCollapse} />
+          <button type="button" className="btn btn--icon" onClick={() => setMenu((m) => !m)} aria-label="Cardio options" aria-expanded={menu}>
+            <MoreHorizontal size={20} />
+          </button>
+        </div>
       </div>
       {menu ? (
         <div className="row" style={{ marginBottom: 12 }}>
