@@ -185,10 +185,12 @@ function ActiveWorkout({ session }: { session: Session }) {
     const now = Date.now()
     const endedAt = c.startedAt ? (c.endedAt ?? now) : undefined
     const minutes = c.startedAt && !c.endedAt ? Math.max(1, Math.round((now - c.startedAt) / 60000)) : c.minutes
-    await updateCardio(ei, { done: true, endedAt, minutes })
+    await updateCardio(ei, { done: true, endedAt, minutes, loggedAt: now })
     const next = session.entries.findIndex((x, i) => i > ei && entryUnfinished(x))
     if (next !== -1) setOpen(next)
     // The watch's numbers for exactly the timed stretch, else the last `minutes` before now.
+    // Usually empty: a watch pushes its workout to Health Connect minutes later, so this read is
+    // the lucky case and `syncHealth` is what fills the block in once the numbers land.
     const start = c.startedAt ?? now - minutes * 60000
     const v = await vitalsFor(start, endedAt ?? now)
     if (v) {
@@ -401,6 +403,8 @@ function ActiveWorkout({ session }: { session: Session }) {
           const complete = work.length > 0 && done === work.length
           // The top set, not the first: working sets climb, and a lift is what it builds to.
           const top = session.entries[block.indices[0]].sets.filter((s) => s.kind !== 'warmup').at(-1)
+          // Nothing added to a bodyweight lift means there is no weight to advertise.
+          const topShape = !top ? '' : exercises?.get(session.entries[block.indices[0]].exerciseId)?.bodyweight && !top.weight ? `${top.reps} reps` : `${top.reps} × ${formatWeight(top.weight, unit)}`
           return (
             <button key={key} type="button" className="card exercise--pending" onClick={() => setOpen(block.indices[0])} aria-expanded={false} style={{ textAlign: 'left', cursor: 'pointer', font: 'inherit' }}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
@@ -408,7 +412,7 @@ function ActiveWorkout({ session }: { session: Session }) {
                 <span className="muted small">
                   {gearOf(block.indices) ? `${gearOf(block.indices)} · ` : ''}
                   {block.group ? 'Superset · ' : ''}
-                  {complete ? `Done · ${done} sets` : `${work.length} ${work.length === 1 ? 'set' : 'sets'}${top ? ` · up to ${top.reps} × ${formatWeight(top.weight, unit)}` : ''}${done ? ` · ${done} done` : ''}`}
+                  {complete ? `Done · ${done} sets` : `${work.length} ${work.length === 1 ? 'set' : 'sets'}${topShape ? ` · up to ${topShape}` : ''}${done ? ` · ${done} done` : ''}`}
                 </span>
               </span>
               {complete ? (
@@ -513,12 +517,17 @@ function labelSets(entry: SessionEntry, previous: SessionEntry | undefined) {
 function SetRowView({ p, si, label, prev, prefix }: { p: PanelProps; si: number; label: string; prev: SetEntry | undefined; prefix?: string }) {
   const set = p.entry.sets[si]
   const unit = p.unit
+  // Your own weight is the load. The column only asks for a number once one has been added, so a
+  // leg raise stops reading as 0 lb - but a weighted set still types in, and still shows.
+  const carrying = p.exercise?.bodyweight === true && !set.weight
   // Nudge by what this equipment moves in (set on the gear, else learned from the log), not a generic plate.
   const step = p.gear?.step || p.entry.increment || (unit === 'kg' ? 2.5 : 5)
   const nextUp = p.entry.sets.findIndex((s) => !s.done)
   const isWarm = set.kind === 'warmup'
   const isNext = si === nextUp
-  const hint = prev ? `${formatNum(prev.weight)} × ${prev.reps}` : set.targetWeight ? `${formatNum(set.targetWeight)} × ${set.targetReps}` : isWarm ? 'warm-up' : '—'
+  const loadless = p.exercise?.bodyweight === true
+  const shape = (w: number, r: number) => (loadless && !w ? `${r} reps` : `${formatNum(w)} × ${r}`)
+  const hint = prev ? shape(prev.weight, prev.reps) : set.targetWeight ? shape(set.targetWeight, set.targetReps!) : isWarm ? 'warm-up' : '—'
   const chips = [prev ? { label: `${formatNum(prev.weight)} · last`, value: prev.weight } : null, set.targetWeight && set.targetWeight !== prev?.weight ? { label: `${formatNum(set.targetWeight)} · target`, value: set.targetWeight } : null].filter(Boolean) as { label: string; value: number }[]
   const openReps = () =>
     openPad({
@@ -539,7 +548,7 @@ function SetRowView({ p, si, label, prev, prefix }: { p: PanelProps; si: number;
   const openWeight = () =>
     openPad({
       value: set.weight,
-      label: `${prefix ?? ''}Set ${label} · ${unit}`,
+      label: `${prefix ?? ''}Set ${label} · ${p.exercise?.bodyweight ? `added ${unit}` : unit}`,
       unit,
       step,
       allowDecimal: true,
@@ -556,8 +565,8 @@ function SetRowView({ p, si, label, prev, prefix }: { p: PanelProps; si: number;
       <button type="button" className="setgrid__prev" onClick={() => prev && p.onUpdate(si, { weight: prev.weight, reps: prev.reps })} disabled={!prev} title={prev ? 'Use last time' : undefined}>
         {hint}
       </button>
-      <button type="button" className="setgrid__val" onClick={openWeight} aria-label={`${prefix ?? ''}Set ${label} weight`}>
-        {formatNum(set.weight)}
+      <button type="button" className="setgrid__val" onClick={openWeight} aria-label={`${prefix ?? ''}Set ${label} ${carrying ? 'added weight' : 'weight'}`}>
+        {carrying ? <span className="muted">body</span> : formatNum(set.weight)}
       </button>
       <button type="button" className="setgrid__val" onClick={openReps} aria-label={`${prefix ?? ''}Set ${label} reps`}>
         {set.reps}
@@ -668,7 +677,7 @@ function ExercisePanel(p: PanelProps) {
         <div className="setgrid__head" role="row">
           <span>Set</span>
           <span>Previous</span>
-          <span>{p.unit}</span>
+          <span>{p.exercise?.bodyweight ? `+${p.unit}` : p.unit}</span>
           <span>Reps</span>
           <span />
         </div>

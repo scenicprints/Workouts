@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
-import { db, getSetting, setSetting, type BodyEntry, type DailyEntry } from '../db'
+import { db, getSetting, setSetting, type BodyEntry, type DailyEntry, type Session } from '../db'
+import { cardioWindow, needsVitals, type CardioLog } from './cardio'
 
 /**
  * Health Connect bridge. Only does anything inside the Android app; on the web every call is a no-op
@@ -170,6 +171,16 @@ export async function syncHealth(options: { full?: boolean } = {}): Promise<Heal
           // keep going; the next sync will try again
         }
       }
+      // Cardio blocks get their own windows. The read when the block was logged almost always
+      // comes back empty - the watch pushes its workout minutes later - so this is the pass that
+      // actually fills them in, and it keeps trying for as long as the session is in range.
+      if (prefs.vitals) {
+        const filled = await fillCardioVitals(s.entries)
+        if (filled) {
+          patch.entries = filled.entries
+          report.vitals += filled.count
+        }
+      }
       if (prefs.write && !s.healthId) {
         try {
           const w = await HealthConnect.writeSession({ start: s.startedAt, end: s.finishedAt!, title: s.name, notes: s.notes })
@@ -185,6 +196,39 @@ export async function syncHealth(options: { full?: boolean } = {}): Promise<Heal
 
   await setSetting('health.lastSync', report.at)
   return report
+}
+
+/**
+ * Ask the watch about every cardio block still missing its numbers. Returns the rebuilt entries
+ * and how many were filled, or null when nothing changed. A number typed by hand is left alone.
+ */
+export async function fillCardioVitals(
+  entries: Session['entries'],
+  /** The read, injectable so the merge can be tested without Health Connect. */
+  read: (w: { start: number; end: number }) => Promise<{ hrAvg?: number; hrMax?: number; calories?: number }> = (w) => HealthConnect.readSessionVitals(w),
+): Promise<{ entries: Session['entries']; count: number } | null> {
+  let out: Session['entries'] | null = null
+  let count = 0
+  for (let i = 0; i < entries.length; i++) {
+    const log = entries[i].cardio
+    if (!log || !needsVitals(log)) continue
+    const window = cardioWindow(log)
+    if (!window || window.end > Date.now()) continue
+    try {
+      const v = await read(window)
+      const fill: Partial<CardioLog> = {}
+      if (v.hrAvg !== undefined && log.hrAvg === undefined) fill.hrAvg = Math.round(v.hrAvg)
+      if (v.hrMax !== undefined && log.hrMax === undefined) fill.hrMax = Math.round(v.hrMax)
+      if (v.calories !== undefined && log.calories === undefined) fill.calories = Math.round(v.calories)
+      if (Object.keys(fill).length === 0) continue
+      out ??= [...entries]
+      out[i] = { ...entries[i], cardio: { ...log, ...fill } }
+      count++
+    } catch {
+      // keep going; the next sync will try again
+    }
+  }
+  return out ? { entries: out, count } : null
 }
 
 /** Called right after a workout is finished: attach watch vitals and write it to Health Connect. */

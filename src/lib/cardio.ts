@@ -28,7 +28,30 @@ export interface CardioLog {
   /** Set when the timer was started and stopped. */
   startedAt?: number
   endedAt?: number
+  /** When "Logged" was tapped. Untimed cardio has no other clock, and a later read needs one. */
+  loggedAt?: number
   done: boolean
+}
+
+/**
+ * The stretch of time to ask the watch about. The timer's own window when there was one; failing
+ * that, the minutes entered, counted back from the moment it was logged. Null when neither is
+ * known, which means there is nothing honest to ask for.
+ */
+export function cardioWindow(log: CardioLog): { start: number; end: number } | null {
+  if (log.startedAt && log.endedAt && log.endedAt > log.startedAt) return { start: log.startedAt, end: log.endedAt }
+  const end = log.endedAt ?? log.loggedAt
+  if (!end || !(log.minutes > 0)) return null
+  return { start: end - log.minutes * 60000, end }
+}
+
+/**
+ * Whether this block is still waiting on the watch. Logging reads Health Connect straight away,
+ * but a watch usually pushes its workout minutes later, so the first read comes back empty and
+ * the numbers have to be picked up on a later sync. A figure typed by hand is never overwritten.
+ */
+export function needsVitals(log: CardioLog): boolean {
+  return log.done && log.hrAvg === undefined && log.calories === undefined
 }
 
 export function isCardio(exercise: { equipment?: string } | undefined): boolean {

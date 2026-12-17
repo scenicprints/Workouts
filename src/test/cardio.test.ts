@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkoutsDB, seedIfEmpty } from '../db'
-import { cardioFields, cardioForMinutes, cardioMinutes, isCardio, speedAndDistance, summarizeCardio, usesSteps } from '../lib/cardio'
+import { cardioFields, cardioForMinutes, cardioMinutes, cardioWindow, isCardio, needsVitals, speedAndDistance, summarizeCardio, usesSteps } from '../lib/cardio'
 
 let database: WorkoutsDB
 vi.mock('../db', async (importOriginal) => {
@@ -129,5 +129,41 @@ describe('the third number works itself out', () => {
   it('uses a speed carried over from last time when neither has been touched', () => {
     expect(cardioForMinutes({ minutes: 0, speed: 3.2, done: false }, 30, null)).toEqual({ minutes: 30, speed: 3.2, distance: 1.6 })
     expect(cardioForMinutes({ minutes: 0, done: false }, 30, null)).toEqual({ minutes: 30 })
+  })
+})
+
+describe('the window to ask the watch about', () => {
+  const MIN = 60000
+
+  it('uses the timer when there was one', () => {
+    expect(cardioWindow({ minutes: 30, startedAt: 1000, endedAt: 1000 + 28 * MIN, done: true })).toEqual({ start: 1000, end: 1000 + 28 * MIN })
+  })
+
+  it('counts the minutes back from when it was logged, for a block that was never timed', () => {
+    expect(cardioWindow({ minutes: 25, loggedAt: 100 * MIN, done: true })).toEqual({ start: 75 * MIN, end: 100 * MIN })
+  })
+
+  it('has nothing to ask for without a clock of any kind', () => {
+    expect(cardioWindow({ minutes: 25, done: true })).toBeNull()
+    expect(cardioWindow({ minutes: 0, loggedAt: 100 * MIN, done: true })).toBeNull()
+  })
+
+  it('ignores a timer that ran backwards', () => {
+    expect(cardioWindow({ minutes: 20, startedAt: 90 * MIN, endedAt: 90 * MIN, loggedAt: 90 * MIN, done: true })).toEqual({ start: 70 * MIN, end: 90 * MIN })
+  })
+})
+
+describe('whether a block is still waiting on the watch', () => {
+  it('waits while it is logged and has neither figure', () => {
+    expect(needsVitals({ minutes: 30, done: true })).toBe(true)
+  })
+
+  it('does not wait on a block that has not been logged', () => {
+    expect(needsVitals({ minutes: 30, done: false })).toBe(false)
+  })
+
+  it('leaves a figure that is already there alone', () => {
+    expect(needsVitals({ minutes: 30, hrAvg: 131, done: true })).toBe(false)
+    expect(needsVitals({ minutes: 30, calories: 240, done: true })).toBe(false)
   })
 })
